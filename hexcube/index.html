@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hexcube</title>
+<meta name="description" content="Stack flat cards into 3D towers. An online card game for 2 to 10 players, played in the browser.">
+<meta name="theme-color" content="#0d4f4c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-94 -104 188 208'%3E%3Cpath d='M0 0 87-50 0-100-87-50Z' fill='%23ff9a8c'/%3E%3Cpath d='M0 0 87-50V50L0 100Z' fill='%23ffc02e'/%3E%3Cpath d='M0 0V100L-87 50V-50Z' fill='%236f8bff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800;900&display=swap">
+<style>
+:root{--table:#0d4f4c;--deep:#083836;--line:#2b716c;--cream:#fff6e3;--soft:#b9d8d0;--ink:#0a2b2a;--H:#ff5a4e;--S:#6f8bff;--C:#a9dc3f;--D:#ffc02e;--go:#ffc02e;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--cream);font:500 16px/1.45 Rubik,"Trebuchet MS",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+h1{font-weight:900;font-size:clamp(46px,9vw,92px);line-height:.95;letter-spacing:-.02em}
+h2{font-weight:800;font-size:26px;line-height:1.1}
+h3{font-weight:700;font-size:17px}
+button,input,select{font:inherit;color:inherit}
+button{border:0;border-radius:12px;min-height:44px;padding:9px 18px;font-weight:700;background:var(--deep);color:var(--cream);cursor:pointer}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--go);color:var(--ink)}
+button.hot{background:var(--H);color:#2b0603}
+button.plain{background:none;padding:9px 12px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input[type=text],select{background:var(--deep);border:2px solid var(--line);border-radius:12px;min-height:48px;padding:8px 14px;width:100%}
+.soft{color:var(--soft)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+
+/* start screen */
+.home{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;max-width:1180px;margin:auto;padding:28px;gap:28px}
+.home .art svg{width:100%;height:min(78vh,680px);display:block}
+.home .words{display:grid;gap:22px;max-width:440px}
+.home label{display:grid;gap:6px;font-weight:700}
+.join{display:flex;gap:10px}.join input{text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+.bad{background:#5c1f1a;border-radius:12px;padding:12px 16px}
+
+/* lobby */
+.lobby{max-width:1180px;margin:auto;padding:24px 28px 110px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px}
+.lobby>header{grid-column:1/-1;display:flex;gap:16px;align-items:end;flex-wrap:wrap}
+.code{font-weight:900;font-size:clamp(38px,7vw,64px);line-height:1;letter-spacing:.06em;color:var(--go)}
+.seats{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.seats li{display:flex;align-items:center;gap:12px;background:var(--deep);border-radius:12px;padding:6px 8px 6px 14px;min-height:54px}
+.seats svg{width:30px;height:34px;flex:none}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.presets button[aria-pressed=true]{background:var(--go);color:var(--ink)}
+.rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));column-gap:28px}
+.rule{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.rule b{font-weight:700;align-self:end}.rule small{font-size:14px;line-height:1.35;color:var(--soft);grid-column:1;align-self:start}
+.rule select{width:auto;min-height:44px;padding:6px 10px;grid-row:1/3;grid-column:2}
+.rule input{appearance:none;width:52px;height:30px;border-radius:15px;background:var(--deep);border:2px solid var(--line);position:relative;margin:0;grid-row:1/3;grid-column:2;cursor:pointer}
+.rule input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:20px;border-radius:50%;background:var(--soft);transition:transform .15s}
+.rule input:checked{background:var(--go);border-color:var(--go)}.rule input:checked::after{transform:translateX(22px);background:var(--ink)}
+.rule :disabled{opacity:.75;cursor:default}
+.startbar{position:fixed;inset:auto 0 0;background:var(--deep);padding:12px 28px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+.startbar .go{font-size:19px;padding:12px 34px}
+
+/* game */
+.game{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.top{display:flex;gap:8px;padding:10px 12px;align-items:stretch}
+.chips{display:flex;gap:8px;flex:1;overflow-x:auto;scrollbar-width:none;padding:3px}
+.chip{flex:0 0 auto;min-width:104px;background:var(--deep);border-radius:12px;padding:6px 12px;position:relative;line-height:1.25}
+.chip b{display:block;white-space:nowrap}.chip span{font-size:14px;color:var(--soft);white-space:nowrap}
+.chip.on{background:var(--go);color:var(--ink)}.chip.on span{color:var(--ink)}
+.chip.one span{color:var(--H);font-weight:700}.chip.on.one span{color:#8d1208}
+.chip button{min-height:36px;padding:4px 12px;margin-top:4px;width:100%}
+.menu{display:flex;gap:6px}.menu button{padding:8px 12px;font-size:14px}
+.table{position:relative;overflow:hidden;touch-action:none;cursor:grab}
+.table svg{width:100%;height:100%;display:block}
+.cam{transition:transform .45s cubic-bezier(.2,.8,.3,1)}.cam.now{transition:none}
+.drop{animation:drop .38s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes drop{from{transform:translateY(-90px) scale(1.25);opacity:0}}
+.slot{cursor:pointer}.slot .hex{fill:#fff;fill-opacity:.16;stroke:#fff;stroke-width:5;stroke-dasharray:14 9}
+.slot .dot{fill:#fff;animation:pulse 1.1s infinite alternate}
+.slot:hover .hex,.slot:focus .hex{fill-opacity:.42}.slot:focus{outline:none}
+@keyframes pulse{to{r:20px}}
+.said{position:absolute;left:12px;top:8px;max-width:min(400px,72%);display:grid;gap:3px;pointer-events:none;font-size:14px;line-height:1.35;text-shadow:0 1px 3px var(--deep)}
+.said p{opacity:.65}.said p:last-child{opacity:1;font-size:17px;font-weight:700}
+.side{position:absolute;right:12px;bottom:10px;display:grid;gap:6px;justify-items:end}
+.side button{padding:6px 14px;font-size:14px}
+.pile{position:absolute;left:12px;bottom:10px;font-size:14px;color:var(--soft)}
+.dock{background:var(--deep);padding:10px 12px max(10px,env(safe-area-inset-bottom))}
+.ask{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;min-height:48px;text-align:center}
+.ask p{font-weight:700}.ask .time{font-variant-numeric:tabular-nums;color:var(--go);min-width:34px}
+.hand{display:flex;gap:2px;overflow-x:auto;padding:16px 4px 4px;scrollbar-width:thin}
+.hand::before,.hand::after{content:"";margin:auto}
+.hand button{flex:0 0 auto;background:none;padding:0;width:84px;height:96px;border-radius:14px;transition:transform .15s}
+.hand button svg{width:100%;height:100%;display:block}
+.hand button.no svg{opacity:.38}.hand.wait button.no svg{opacity:.8}
+.hand button.pick{transform:translateY(-12px)}.hand button.pick svg{filter:drop-shadow(0 0 7px #fff)}
+.hand button:hover:not(.no):not(.pick){transform:translateY(-5px)}
+.bubble{position:absolute;left:8px;top:calc(100% + 4px);background:var(--cream);color:var(--ink);font-weight:700;font-size:14px;padding:4px 10px;border-radius:10px;z-index:5;white-space:nowrap}
+.chips.talk{overflow:visible;flex-wrap:nowrap}
+
+.veil{position:fixed;inset:0;background:rgb(4 30 29/.78);display:grid;place-items:center;padding:16px;overflow:auto;z-index:20}
+.sheet{background:var(--table);border-radius:20px;padding:26px;width:min(560px,100%);display:grid;gap:18px;max-height:calc(100dvh - 32px);overflow:auto}
+.sheet.wide{width:min(860px,100%)}
+.suits,.dirs{display:flex;gap:10px;flex-wrap:wrap}
+.suits button,.dirs button{padding:6px;width:76px;height:80px;background:var(--deep);border:3px solid transparent}
+.suits button[aria-pressed=true],.dirs button[aria-pressed=true]{border-color:#fff}
+.suits svg,.dirs svg{width:100%;height:100%}
+.lesson{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.lesson svg{width:100%;height:190px;background:var(--deep);border-radius:14px;margin-bottom:8px;padding:8px}
+.powers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px 22px}
+.powers div{display:grid;grid-template-columns:54px minmax(0,1fr);gap:12px;align-items:center;font-size:15px;line-height:1.35}
+.powers svg{width:54px;height:62px}
+.score{list-style:none;margin:0;padding:0}.score li{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:190px;transform:translateX(-50%);background:var(--cream);color:var(--ink);font-weight:700;border-radius:12px;padding:10px 18px;z-index:30;max-width:90vw}
+.net{position:fixed;top:0;left:0;right:0;background:var(--H);color:#2b0603;font-weight:700;text-align:center;padding:6px 12px;z-index:25}
+@media(max-width:760px){
+ .home{grid-template-columns:minmax(0,1fr);padding:20px;gap:8px;align-content:start}.home .art{order:-1}.home .art svg{height:34vh}.home .words{gap:16px;max-width:none}
+ .lobby{grid-template-columns:minmax(0,1fr);padding:18px 18px 130px;gap:26px}
+ .lobby>header{gap:8px}.lobby>header>.grow{flex:1 0 100%}
+ .top{flex-wrap:wrap;padding:8px}.menu{order:-1;width:100%;justify-content:flex-end}.menu button{min-height:40px}
+ .hand button{width:70px;height:80px}.lesson{grid-template-columns:minmax(0,1fr)}.said p:not(:last-child){display:none}
+}
+@media(max-height:600px){.hand button{width:62px;height:71px}.hand{padding-top:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="net"></div><div id="app"></div><div id="over"></div><div id="toast"></div>
+<script>
+// Rules engine. Pure functions over a plain JSON game state: no DOM, no network.
+const Engine = (() => {
+  const SUITS = ['S', 'H', 'C', 'D'];
+  const VALUES = ['0', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const LETTERS = ['J', 'Q', 'K', 'A'];
+  const MAX_REFILLS = 2; // fresh decks per round with the endless deck rule, so a round always ends
+  const HAND_COUNT = { J: 1, Q: 1, K: 2 };
+
+  // The table is a triangular lattice. Direction 0 is up, then clockwise in 60 degree steps.
+  const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  const mod6 = n => ((n % 6) + 6) % 6;
+  const add = (p, d) => [p[0] + d[0], p[1] + d[1]];
+
+  // How far round the card each surface sits, and the direction a card on that surface is offset.
+  const SURFACE = { TOP: 0, SIDE: 2, FACE: 4 };
+
+  const DEFAULT_RULES = {
+    handSize: 0, wilds: 4, uhohPenalty: 3, turnTimer: 0, target: 1,
+    multiples: true, countering: true, mustPlay: true,
+    drawUntil: false, playDrawn: false, endless: false,
+    zeroPass: false, sevenSwap: false, doublePenalty: false, noMercy: false,
+    combo: false, chaos: false,
+  };
+  const LIMITS = {
+    handSize: [0, 3, 4, 5, 6, 7, 8, 9, 10], wilds: [0, 4, 8], uhohPenalty: [1, 2, 3, 5],
+    turnTimer: [0, 20, 40, 60], target: [1, 2, 3, 5],
+  };
+  const PRESETS = {
+    Classic: {},
+    Quick: { handSize: 4, turnTimer: 20, playDrawn: true },
+    Party: { endless: true, playDrawn: true, zeroPass: true, combo: true, wilds: 8 },
+    Mayhem: {
+      endless: true, drawUntil: true, playDrawn: true, zeroPass: true, sevenSwap: true,
+      doublePenalty: true, noMercy: true, combo: true, chaos: true, wilds: 8, uhohPenalty: 5,
+    },
+  };
+
+  function cleanRules(input) {
+    const out = { ...DEFAULT_RULES };
+    for (const k of Object.keys(out)) {
+      const v = input && input[k];
+      if (typeof out[k] === 'boolean') { if (typeof v === 'boolean') out[k] = v; }
+      else if (LIMITS[k].includes(v)) out[k] = v;
+    }
+    return out;
+  }
+
+  const isLetter = c => LETTERS.includes(c.v);
+  const isWild = c => c.v === 'W';
+  const isNumber = c => !isLetter(c) && !isWild(c);
+
+  function shuffle(a, rnd) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function addDecks(G, count, rnd) {
+    const cards = [];
+    for (let d = 0; d < count; d++) {
+      for (const s of SUITS) for (const v of VALUES) cards.push({ id: G.nextId++, s, v });
+      for (let w = 0; w < G.rules.wilds; w++) cards.push({ id: G.nextId++, s: null, v: 'W' });
+    }
+    G.deck = shuffle(cards, rnd).concat(G.deck);
+  }
+
+  function newGame(players, rules, rnd = Math.random, first = 0) {
+    const G = {
+      rules: cleanRules(rules), players: players.map(p => ({ id: p.id, name: p.name, hand: [], said: false, vuln: false })),
+      deck: [], nextId: 1, board: [], orient: 0, lockBase: 0, turn: first, dir: 1, phase: 'play',
+      pending: null, multi: null, drawn: null, drewThisTurn: false, zeroBlock: null, queued: { pass: false, swap: false },
+      gift: null, again: false, chaosCount: 0, refills: 0, deckOut: false, turnNo: 1, log: [], logId: 0, winners: null, reason: '',
+    };
+    const n = players.length;
+    addDecks(G, n > 5 ? 2 : 1, rnd);
+    const size = G.rules.handSize || (n === 5 || n === 10 ? 5 : 7);
+    for (let i = 0; i < size; i++) for (const p of G.players) p.hand.push(G.deck.pop());
+    placeStarter(G, rnd);
+    say(G, 'start', { p: first });
+    return G;
+  }
+
+  function placeStarter(G, rnd) {
+    let i = -1;
+    for (let k = G.deck.length - 1; k >= 0; k--) if (isNumber(G.deck[k]) && G.deck[k].v !== '0') { i = k; break; }
+    const c = i >= 0 ? G.deck.splice(i, 1)[0] : { id: G.nextId++, s: SUITS[Math.floor(rnd() * 4)], v: '5' };
+    G.board = [{ c, p: [0, 0], r: G.orient, suit: c.s, by: -1 }];
+    G.lockBase = 0;
+    G.zeroBlock = null;
+  }
+
+  function say(G, k, data) {
+    G.log.push({ i: ++G.logId, k, ...data });
+    if (G.log.length > 40) G.log.shift();
+  }
+
+  // ---- geometry -----------------------------------------------------------
+  // A hexagon is six triangles; triangle i lies between directions i and i+1.
+  const triKey = (p, i) => {
+    const a = DIRS[i], b = DIRS[(i + 1) % 6];
+    return (3 * p[0] + a[0] + b[0]) + ',' + (3 * p[1] + a[1] + b[1]);
+  };
+  const surfaceOf = (r, i) => ['TOP', 'SIDE', 'SIDE', 'FACE', 'FACE', 'TOP'][mod6(i - r)];
+
+  function visibility(board) {
+    const map = new Map();
+    board.forEach((b, idx) => {
+      for (let i = 0; i < 6; i++) map.set(triKey(b.p, i), { idx, s: surfaceOf(b.r, i) });
+    });
+    return map;
+  }
+
+  // The surfaces a card centred on p would sit on. Overlapping half of a neighbouring surface
+  // only blocks that surface, as with real cubes, so it needs no match. Null if it cannot go there.
+  function touched(G, vis, p) {
+    const groups = new Map();
+    for (let i = 0; i < 6; i++) {
+      const t = vis.get(triKey(p, i));
+      if (!t) continue;
+      const k = t.idx + t.s;
+      const g = groups.get(k) || { idx: t.idx, s: t.s, n: 0 };
+      g.n++;
+      groups.set(k, g);
+    }
+    const out = [...groups.values()].filter(g => g.n === 2);
+    return out.length && out.every(g => g.idx >= G.lockBase) ? out : null;
+  }
+
+  function spots(G, vis) {
+    const seen = new Map();
+    for (let idx = G.lockBase; idx < G.board.length; idx++) {
+      const b = G.board[idx];
+      for (const s of ['TOP', 'SIDE', 'FACE']) {
+        const p = add(b.p, DIRS[mod6(b.r + SURFACE[s])]);
+        const k = p.join();
+        if (seen.has(k)) continue;
+        const on = touched(G, vis, p);
+        seen.set(k, on && { p, on });
+      }
+    }
+    return [...seen.values()].filter(Boolean);
+  }
+
+  function matches(G, card, g) {
+    const under = G.board[g.idx];
+    if (g.s === 'TOP') return card.s === under.suit;
+    if (g.s === 'SIDE') return isNumber(card) && isNumber(under.c) && card.v === under.c.v;
+    return isLetter(card) && isLetter(under.c) && card.v === under.c.v;
+  }
+
+  function zeroBlocked(G, pi, on) {
+    return !!G.zeroBlock && G.zeroBlock.by !== pi && on.some(g => g.s === 'TOP' && G.zeroBlock.idx.includes(g.idx));
+  }
+
+  // Directions a WILD may point: a new direction that leaves room to build on it.
+  function wildDirs(G, vis, p) {
+    const own = new Set([0, 1, 2, 3, 4, 5].map(i => triKey(p, i)));
+    const out = [];
+    for (let r = 0; r < 6; r++) {
+      if (r === G.orient) continue;
+      const next = add(p, DIRS[r]), seen = new Set();
+      let clear = true;
+      for (let i = 0; i < 6; i++) {
+        const k = triKey(next, i), t = vis.get(k);
+        if (!t || own.has(k)) continue;
+        if (seen.has(t.idx + t.s)) clear = false;
+        seen.add(t.idx + t.s);
+      }
+      if (clear) out.push(r);
+    }
+    return out;
+  }
+
+  // All legal plays for a player: [{card, p, on, dirs?}]
+  function legalMoves(G, pi) {
+    if (G.phase !== 'play' || G.turn !== pi) return [];
+    const hand = G.players[pi].hand;
+    const vis = visibility(G.board);
+    const open = spots(G, vis).filter(s => !zeroBlocked(G, pi, s.on));
+    const out = [];
+    for (const card of hand) {
+      if (G.pending && card.v !== G.pending.k) continue;
+      if (G.multi !== null && card.v !== G.multi) continue;
+      if (G.drawn !== null && card.id !== G.drawn) continue;
+      if (isWild(card)) {
+        if (hand.length === 1) continue;
+        for (const s of open) {
+          if (!s.on.every(g => g.s === 'TOP')) continue;
+          const dirs = wildDirs(G, vis, s.p);
+          if (dirs.length) out.push({ card: card.id, p: s.p, on: s.on, dirs });
+        }
+        continue;
+      }
+      for (const s of open) {
+        if (G.multi !== null && !s.on.some(g => g.s === 'SIDE')) continue;
+        if (s.on.every(g => matches(G, card, g))) out.push({ card: card.id, p: s.p, on: s.on });
+      }
+    }
+    return out;
+  }
+
+  function mayDraw(G, pi) {
+    if (G.phase !== 'play' || G.turn !== pi || G.pending || G.multi !== null || G.drawn !== null) return false;
+    if (!G.rules.mustPlay) return true;
+    const hand = G.players[pi].hand;
+    return !legalMoves(G, pi).some(m => !isWild(hand.find(c => c.id === m.card)));
+  }
+
+  // ---- turn flow ----------------------------------------------------------
+  const step = (G, i, n = 1) => { const L = G.players.length; return (((i + G.dir * n) % L) + L) % L; };
+
+  function giveCards(G, pi, n, rnd) {
+    const got = [];
+    for (let i = 0; i < n; i++) {
+      if (!G.deck.length) {
+        if (!G.rules.endless || G.refills >= MAX_REFILLS) { G.deckOut = true; break; }
+        G.refills++;
+        addDecks(G, 1, rnd);
+        say(G, 'reshuffle', {});
+      }
+      const c = G.deck.pop();
+      got.push(c);
+      G.players[pi].hand.push(c);
+    }
+    refreshUhoh(G, pi);
+    return got;
+  }
+
+  function refreshUhoh(G, pi) {
+    const p = G.players[pi];
+    if (p.hand.length !== 1) { p.vuln = false; if (p.hand.length > 2) p.said = false; }
+  }
+  function reachedOne(G, pi) {
+    const p = G.players[pi];
+    if (p.hand.length === 1 && !p.said) p.vuln = true;
+    if (p.hand.length !== 1) refreshUhoh(G, pi);
+  }
+
+  function finish(G, winners, reason) {
+    G.phase = 'over'; G.winners = winners; G.reason = reason; G.pending = null; G.gift = null;
+    say(G, 'over', { ps: winners, reason });
+  }
+  function checkDeckOut(G) {
+    if (!G.deckOut || G.phase === 'over') return;
+    const least = Math.min(...G.players.map(p => p.hand.length));
+    finish(G, G.players.map((p, i) => i).filter(i => G.players[i].hand.length === least), 'deck');
+  }
+
+  function beginTurn(G, pi, rnd) {
+    G.turn = pi; G.multi = null; G.drawn = null; G.phase = 'play'; G.turnNo++;
+    G.players[pi].vuln = false;
+    if (G.pending && !legalMoves(G, pi).length) { accept(G, rnd); return; }
+    unstick(G, pi, rnd);
+  }
+
+  // If no card at all could be placed anywhere, lay a fresh starting card.
+  function unstick(G, pi, rnd) {
+    if (G.pending || G.phase !== 'play') return;
+    const vis = visibility(G.board);
+    if (spots(G, vis).length) return;
+    placeStarter(G, rnd);
+    say(G, 'restart', {});
+  }
+
+  function accept(G, rnd) {
+    const pi = G.turn, pend = G.pending;
+    G.pending = null;
+    if (pend.k === 'Q') {
+      G.players[pi].hand.push(...pend.cards);
+      refreshUhoh(G, pi);
+      say(G, 'gifted', { p: pi, from: pend.from, n: pend.cards.length });
+      if (!G.players[pend.from].hand.length) return finish(G, [pend.from], 'out');
+    } else {
+      const n = pend.n * HAND_COUNT[pend.k] * (G.rules.doublePenalty ? 2 : 1);
+      const got = giveCards(G, pi, n, rnd);
+      say(G, 'penalty', { p: pi, n: got.length, v: pend.k });
+      checkDeckOut(G);
+      if (G.phase === 'over') return;
+    }
+    if (G.rules.noMercy) { say(G, 'skipped', { p: pi }); endTurn(G, rnd); }
+    else { G.turnNo++; unstick(G, pi, rnd); }
+  }
+
+  function endTurn(G, rnd) {
+    const pi = G.turn;
+    checkDeckOut(G);
+    if (G.phase === 'over') return;
+    if (G.zeroBlock && G.zeroBlock.by !== pi) G.zeroBlock = null;
+    if (G.queued.swap) { G.queued.swap = false; G.phase = 'swap'; return; }
+    if (G.queued.pass) {
+      G.queued.pass = false;
+      const hands = G.players.map(p => p.hand);
+      G.players.forEach((p, i) => { G.players[step(G, i)].hand = hands[i]; });
+      G.players.forEach(p => { p.vuln = false; p.said = p.hand.length === 1; });
+      say(G, 'handsPass', {});
+    }
+    if (G.rules.chaos && ++G.chaosCount % 8 === 0) chaos(G, rnd);
+    if (G.phase === 'over') return;
+    const again = G.again;
+    G.again = false;
+    beginTurn(G, again ? pi : step(G, pi), rnd);
+  }
+
+  function chaos(G, rnd) {
+    const kind = Math.floor(rnd() * 4);
+    if (kind === 0) { G.dir *= -1; say(G, 'chaos', { what: 'flip' }); }
+    if (kind === 1) {
+      say(G, 'chaos', { what: 'draw' });
+      G.players.forEach((p, i) => giveCards(G, i, 1, rnd));
+      checkDeckOut(G);
+    }
+    if (kind === 2) {
+      const moving = G.players.map(p => p.hand.splice(Math.floor(rnd() * p.hand.length), 1)[0]);
+      moving.forEach((c, i) => { if (c) G.players[step(G, i)].hand.push(c); });
+      say(G, 'chaos', { what: 'pass' });
+    }
+    if (kind === 3) {
+      const most = Math.max(...G.players.map(p => p.hand.length));
+      const i = G.players.findIndex(p => p.hand.length === most);
+      if (most > 2) {
+        const c = G.players[i].hand.splice(Math.floor(rnd() * most), 1)[0];
+        G.deck.unshift(c);
+      }
+      say(G, 'chaos', { what: 'mercy', p: i });
+    }
+  }
+
+  const err = m => ({ error: m });
+
+  // Apply one action by player pi. Changes G in place; returns {ok:true} or {error}.
+  function act(G, pi, a, rnd = Math.random) {
+    if (!G.players[pi] || G.phase === 'over' || !a) return err('The round is over.');
+    const me = G.players[pi];
+
+    if (a.t === 'uhoh') {
+      if (me.hand.length > 2 || (me.hand.length === 2 && G.turn !== pi)) return err('Too early to call it.');
+      if (me.said) return err('Already called.');
+      me.said = true; me.vuln = false;
+      say(G, 'uhoh', { p: pi });
+      return { ok: true };
+    }
+    if (a.t === 'catch') {
+      const t = G.players[a.target];
+      if (!t || a.target === pi || !t.vuln) return err('Nobody to catch.');
+      t.vuln = false;
+      const got = giveCards(G, a.target, G.rules.uhohPenalty, rnd);
+      say(G, 'caught', { p: pi, q: a.target, n: got.length });
+      checkDeckOut(G);
+      return { ok: true };
+    }
+    if (G.turn !== pi) return err('It is not your turn.');
+
+    if (G.phase === 'gift') {
+      if (a.t !== 'gift') return err('Choose what to give first.');
+      const ids = [...new Set(Array.isArray(a.cards) ? a.cards : [])];
+      const cards = ids.map(id => me.hand.find(c => c.id === id));
+      if (cards.length !== G.gift.n || cards.some(c => !c)) return err('Choose ' + G.gift.n + ' to give.');
+      me.hand = me.hand.filter(c => !ids.includes(c.id));
+      G.pending = { k: 'Q', n: G.gift.count, from: pi, cards };
+      G.gift = null; G.phase = 'play';
+      if (me.hand.length === 1) reachedOne(G, pi);
+      endTurn(G, rnd);
+      return { ok: true };
+    }
+    if (G.phase === 'swap') {
+      if (a.t !== 'swap') return err('Choose who to swap with.');
+      const t = G.players[a.target];
+      if (!t || a.target === pi) return err('Choose another player.');
+      [t.hand, me.hand] = [me.hand, t.hand];
+      for (const p of [t, me]) { p.vuln = false; p.said = p.hand.length === 1; }
+      say(G, 'swap', { p: pi, q: a.target });
+      G.phase = 'play';
+      endTurn(G, rnd);
+      return { ok: true };
+    }
+
+    if (a.t === 'accept') {
+      if (!G.pending) return err('Nothing to accept.');
+      accept(G, rnd);
+      return { ok: true };
+    }
+    if (a.t === 'pass') {
+      if (G.multi === null && G.drawn === null) return err('You cannot pass now.');
+      endTurn(G, rnd);
+      return { ok: true };
+    }
+    if (a.t === 'draw') {
+      if (!mayDraw(G, pi) && !(a.forced && !G.pending && G.multi === null && G.drawn === null)) return err('You have a card you can play.');
+      let n = 0, last = null, canPlay = false;
+      do {
+        const got = giveCards(G, pi, 1, rnd);
+        if (!got.length) break;
+        n++; last = got[0];
+        canPlay = legalMoves(G, pi).some(m => m.card === last.id);
+      } while (G.rules.drawUntil && !canPlay && n < 12);
+      say(G, 'draw', { p: pi, n });
+      checkDeckOut(G);
+      if (G.phase === 'over') return { ok: true };
+      if (G.rules.playDrawn && canPlay && !a.forced) G.drawn = last.id;
+      else endTurn(G, rnd);
+      return { ok: true };
+    }
+    if (a.t !== 'play' || !Array.isArray(a.p)) return err('Unknown move.');
+
+    const move = legalMoves(G, pi).find(m => m.card === a.card && m.p[0] === a.p[0] && m.p[1] === a.p[1]);
+    if (!move) return err('That card does not fit there.');
+    const card = me.hand.find(c => c.id === a.card);
+    if (isWild(card) && (!move.dirs.includes(a.r) || !SUITS.includes(a.suit))) return err('Pick a direction and a suit.');
+
+    me.hand = me.hand.filter(c => c.id !== card.id);
+    const idx = G.board.length;
+    if (isWild(card)) { G.orient = a.r; G.lockBase = idx; }
+    G.board.push({ c: card, p: move.p, r: G.orient, suit: isWild(card) ? a.suit : card.s, by: pi });
+    G.drawn = null;
+    say(G, 'play', { p: pi, s: card.s, v: card.v, suit: isWild(card) ? a.suit : undefined, on: move.on.length });
+
+    if (G.rules.combo && move.on.length > 1) {
+      const hit = step(G, pi, card.v === '0' && G.players.length > 2 ? -1 : 1);
+      if (me.hand.length) giveCards(G, hit, move.on.length - 1, rnd);
+      say(G, 'combo', { p: pi, q: hit, n: move.on.length - 1 });
+    }
+    if (!me.hand.length) { finish(G, [pi], 'out'); return { ok: true }; }
+    reachedOne(G, pi);
+
+    if (card.v === '0') {
+      if (G.players.length > 2) G.dir *= -1;
+      if (!G.zeroBlock || G.zeroBlock.by !== pi) G.zeroBlock = { by: pi, idx: [] };
+      G.zeroBlock.idx.push(idx);
+      if (G.rules.zeroPass) G.queued.pass = true;
+    }
+    if (card.v === '7' && G.rules.sevenSwap) G.queued.swap = true;
+    if (card.v === 'A') G.again = true;
+    if (card.v === 'J' || card.v === 'K') {
+      G.pending = { k: card.v, n: (G.pending ? G.pending.n : 0) + 1, from: pi };
+    }
+    if (card.v === 'Q') {
+      const old = G.pending;
+      if (old) { // the countered gift goes back to whoever offered it
+        G.players[old.from].hand.push(...old.cards);
+        refreshUhoh(G, old.from);
+      }
+      const count = (old ? old.n : 0) + 1;
+      G.pending = null;
+      G.gift = { count, n: Math.min(count, me.hand.length) };
+      G.phase = 'gift';
+      return { ok: true };
+    }
+    if (G.rules.multiples && isNumber(card) && move.on.some(g => g.s === 'SIDE')) {
+      G.multi = card.v;
+      if (legalMoves(G, pi).length) return { ok: true };
+    }
+    endTurn(G, rnd);
+    return { ok: true };
+  }
+
+  // Countering is a rule option: without it a pending effect is accepted straight away.
+  const actRaw = act;
+  function actWithOptions(G, pi, a, rnd) {
+    const r = actRaw(G, pi, a, rnd);
+    if (r.ok && !G.rules.countering && G.pending && G.phase === 'play' && G.turn !== G.pending.from) accept(G, rnd || Math.random);
+    return r;
+  }
+
+  // ---- computer players ----------------------------------------------------
+  function botAction(G, pi, rnd = Math.random) {
+    const hand = G.players[pi].hand;
+    if (G.phase === 'gift') {
+      const worth = c => isWild(c) ? 9 : isLetter(c) ? 5 : c.v === '0' ? 3 : rnd();
+      return { t: 'gift', cards: [...hand].sort((x, y) => worth(x) - worth(y)).slice(0, G.gift.n).map(c => c.id) };
+    }
+    if (G.phase === 'swap') {
+      let best = -1;
+      G.players.forEach((p, i) => { if (i !== pi && (best < 0 || p.hand.length < G.players[best].hand.length)) best = i; });
+      return { t: 'swap', target: best };
+    }
+    const moves = legalMoves(G, pi);
+    if (!moves.length) return { t: G.pending ? 'accept' : (G.multi !== null || G.drawn !== null) ? 'pass' : 'draw' };
+    const nextLow = G.players[step(G, pi)].hand.length <= 2;
+    const count = {};
+    hand.forEach(c => { if (c.s) count[c.s] = (count[c.s] || 0) + 1; });
+    const score = m => {
+      const c = hand.find(x => x.id === m.card);
+      let s = rnd() * 2 + m.on.length * (G.rules.combo ? 4 : 1);
+      if (isWild(c)) return s - (hand.length > 3 ? 6 : 1);
+      s += (count[c.s] || 0) * 0.6;
+      if (isNumber(c)) s += hand.filter(x => x.v === c.v).length > 1 && m.on.some(g => g.s === 'SIDE') ? 5 : 1;
+      if ('JQK'.includes(c.v)) s += nextLow ? 6 : 0.5;
+      if (c.v === 'A') s += hand.length > 2 ? 2 : -2;
+      return s;
+    };
+    let best = null, top = -Infinity;
+    for (const m of moves) { const s = score(m); if (s > top) { top = s; best = m; } }
+    const a = { t: 'play', card: best.card, p: best.p };
+    if (best.dirs) {
+      a.r = best.dirs[Math.floor(rnd() * best.dirs.length)];
+      a.suit = SUITS.slice().sort((x, y) => (count[y] || 0) - (count[x] || 0))[0];
+    }
+    return a;
+  }
+
+  // What the clock does when a player runs out of time.
+  function timeoutAction(G, pi) {
+    if (G.phase !== 'play') return botAction(G, pi);
+    if (G.pending) return { t: 'accept' };
+    if (G.multi !== null || G.drawn !== null) return { t: 'pass' };
+    return { t: 'draw', forced: true };
+  }
+
+  // The game as one player may see it: other hands and the draw pile become counts.
+  function viewFor(G, pi) {
+    const v = { ...G, me: pi, deck: G.deck.length };
+    v.players = G.players.map((p, i) => ({ ...p, count: p.hand.length, hand: i === pi ? p.hand : [] }));
+    if (G.pending && G.pending.cards) v.pending = { ...G.pending, cards: G.pending.cards.length };
+    if (G.drawn !== null && G.turn !== pi) v.drawn = -1;
+    return v;
+  }
+
+  return {
+    SUITS, VALUES, DIRS, SURFACE, DEFAULT_RULES, LIMITS, PRESETS, mod6, add, cleanRules, isLetter, isWild, isNumber,
+    newGame, act: actWithOptions, legalMoves, mayDraw, botAction, timeoutAction, viewFor, visibility, spots, touched, wildDirs, surfaceOf,
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+
+// Online play without a server of our own. Messages go through free public MQTT relays over
+// secure WebSockets. Everything is encrypted with a key made from the room code, and what the host
+// tells one player (their hand) is encrypted again with a key only the two of them share.
+const Net = (() => {
+  const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  const local = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+  const override = local && new URLSearchParams(location.search).get('relay');
+  const relays = override ? [override] : RELAYS;
+
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+  // ---- a very small MQTT 3.1.1 client: connect, subscribe, publish (QoS 0), ping ----
+  class Relay {
+    constructor(url, topic, onMessage, onStatus) {
+      Object.assign(this, { url, topic, onMessage, onStatus, up: false, closed: false, wait: 1000 });
+      this.open();
+    }
+    open() {
+      if (this.closed) return;
+      let ws;
+      try { ws = new WebSocket(this.url, 'mqtt'); } catch { return this.retry(); }
+      this.ws = ws;
+      ws.binaryType = 'arraybuffer';
+      this.buf = new Uint8Array(0);
+      const giveUp = setTimeout(() => ws.close(), 9000);
+      ws.onopen = () => this.send(0x10, [...str('MQTT'), 4, 2, 0, 40, ...str('hx' + rand(9))]);
+      ws.onmessage = e => { this.feed(new Uint8Array(e.data), giveUp); };
+      ws.onerror = () => {};
+      ws.onclose = () => { clearTimeout(giveUp); clearInterval(this.ping); if (this.up) { this.up = false; this.onStatus(); } this.retry(); };
+    }
+    retry() {
+      if (this.closed) return;
+      setTimeout(() => this.open(), this.wait);
+      this.wait = Math.min(this.wait * 1.7, 15000);
+    }
+    send(type, body) {
+      if (!this.ws || this.ws.readyState !== 1) return;
+      const len = [];
+      let n = body.length;
+      do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; len.push(b); } while (n);
+      const out = new Uint8Array(1 + len.length + body.length);
+      out[0] = type; out.set(len, 1); out.set(body, 1 + len.length);
+      this.ws.send(out);
+    }
+    feed(chunk, giveUp) {
+      const all = new Uint8Array(this.buf.length + chunk.length);
+      all.set(this.buf); all.set(chunk, this.buf.length);
+      let at = 0;
+      while (at + 2 <= all.length) {
+        let len = 0, mul = 1, i = at + 1, b;
+        do { if (i >= all.length) { this.buf = all.slice(at); return; } b = all[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
+        if (i + len > all.length) break;
+        const type = all[at] >> 4, body = all.subarray(i, i + len);
+        if (type === 2 && body[1] === 0) this.send(0x82, [0, 1, ...str(this.topic), 0]);
+        if (type === 9) {
+          clearTimeout(giveUp);
+          this.up = true; this.wait = 1000;
+          this.ping = setInterval(() => this.send(0xC0, []), 25000);
+          this.onStatus();
+        }
+        if (type === 3) { const t = body[0] * 256 + body[1]; this.onMessage(body.slice(2 + t)); }
+        at = i + len;
+      }
+      this.buf = all.slice(at);
+    }
+    publish(topic, bytes) {
+      if (!this.up) return;
+      const head = str(topic), body = new Uint8Array(head.length + bytes.length);
+      body.set(head); body.set(bytes, head.length);
+      this.send(0x30, body);
+    }
+    close() { this.closed = true; if (this.ws) this.ws.close(); }
+  }
+  const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+
+  // ---- encryption ----
+  async function seal(key, obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))));
+    const out = new Uint8Array(12 + body.length);
+    out.set(iv); out.set(body, 12);
+    return out;
+  }
+  async function open(key, bytes) {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
+    return JSON.parse(dec.decode(plain));
+  }
+  async function roomKey(code) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveKey', 'deriveBits']);
+    const how = salt => ({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 100000, hash: 'SHA-256' });
+    const key = await crypto.subtle.deriveKey(how('hexcube key'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits(how('hexcube topic'), base, 96));
+    return { key, topic: 'hxc/' + [...bits].map(b => b.toString(16).padStart(2, '0')).join('') };
+  }
+  const CURVE = { name: 'ECDH', namedCurve: 'P-256' };
+  async function newIdentity() {
+    const k = await crypto.subtle.generateKey(CURVE, true, ['deriveKey']);
+    return { pid: rand(6), priv: await crypto.subtle.exportKey('jwk', k.privateKey), pub: b64(new Uint8Array(await crypto.subtle.exportKey('raw', k.publicKey))) };
+  }
+  async function pairKey(identity, theirPub) {
+    const priv = await crypto.subtle.importKey('jwk', identity.priv, CURVE, false, ['deriveKey']);
+    const pub = await crypto.subtle.importKey('raw', unb64(theirPub), CURVE, false, []);
+    return crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, priv, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+
+  // ---- a room's shared channel, over every relay that answers ----
+  // side is 'h' for the host and 'c' for everyone else; each side hears only the other.
+  async function channel(code, side, onMessage, onStatus) {
+    const { key, topic } = await roomKey(code);
+    const seen = new Set();
+    const hear = async bytes => {
+      try {
+        const m = await open(key, bytes);
+        if (!m || seen.has(m.id)) return;
+        seen.add(m.id);
+        if (seen.size > 600) seen.delete(seen.values().next().value);
+        onMessage(m);
+      } catch { /* not ours */ }
+    };
+    const status = () => onStatus && onStatus(links.some(l => l.up));
+    const links = [];
+    for (const url of relays) links.push(new Relay(url, topic + '/' + side, hear, status));
+    const to = topic + '/' + (side === 'h' ? 'c' : 'h');
+    return {
+      async send(msg) { const bytes = await seal(key, { ...msg, id: rand(8) }); links.forEach(l => l.publish(to, bytes)); },
+      get up() { return links.some(l => l.up); },
+      close() { links.forEach(l => l.close()); },
+    };
+  }
+
+  const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const newCode = () => [...crypto.getRandomValues(new Uint32Array(6))].map(n => ALPHABET[n % ALPHABET.length]).join('');
+  const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+
+  return { channel, seal, open, pairKey, newIdentity, newCode, cleanCode, b64, unb64, rand };
+})();
+
+// A room: seats, rules, wins and the game. The host's browser runs it and is the referee;
+// guests send what they want to do and get back only what they are allowed to see.
+const Rooms = (() => {
+  const MAX_SEATS = 10;
+  const BOT_NAMES = ['Biscuit', 'Turnip', 'Pickle', 'Noodle', 'Waffle', 'Crumpet', 'Gherkin', 'Pudding', 'Sprout', 'Dumpling'];
+  const EMOTES = ['Nice one!', 'Ouch!', 'Hurry up!', 'Oops', 'Ha ha!', 'Good game'];
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem('hexcube.' + k)); } catch { return null; } },
+    set(k, v) { try { v === null ? localStorage.removeItem('hexcube.' + k) : localStorage.setItem('hexcube.' + k, JSON.stringify(v)); } catch { /* private browsing */ } },
+  };
+  const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, 14) || 'Player';
+
+  // Timers in a worker keep going at full speed when the host's tab is in the background.
+  function ticker(fn, ms) {
+    try {
+      const url = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`], { type: 'text/javascript' }));
+      const w = new Worker(url);
+      w.onmessage = fn;
+      return () => { w.terminate(); URL.revokeObjectURL(url); };
+    } catch { const t = setInterval(fn, ms); return () => clearInterval(t); }
+  }
+
+  class Host {
+    constructor({ name, online, saved }, onView) {
+      this.onView = onView;
+      this.me = 'host';
+      this.r = saved || {
+        code: online ? Net.newCode() : null, online, seq: 1, rules: { ...Engine.DEFAULT_RULES },
+        seats: [{ pid: 'host', name: cleanName(name), wins: 0 }], waiting: [], order: null, game: null, first: 0, champ: null,
+      };
+      this.keys = new Map(); this.seen = new Map(); this.emotes = []; this.errors = {}; this.plans = {};
+      this.up = !online;
+      this.stop = ticker(() => this.tick(), 250);
+      this.stamp = Date.now(); this.lastBeat = 0;
+    }
+    async open() {
+      if (this.r.online) {
+        if (!this.r.identity) this.r.identity = await Net.newIdentity();
+        this.ch = await Net.channel(this.r.code, 'h', m => this.hear(m), up => { this.up = up; this.show(); });
+        if (this.closed) this.ch.close();
+      }
+      this.changed();
+    }
+    // ---- what each person sees ----
+    view(pid) {
+      const r = this.r, now = Date.now(), G = r.game;
+      const at = G ? r.order.indexOf(pid) : -1;
+      return {
+        code: r.code, online: r.online, me: pid, isHost: pid === 'host', seq: r.seq, rules: r.rules, champ: r.champ,
+        seats: r.seats.map(s => ({ pid: s.pid, name: s.name, wins: s.wins, bot: !!s.bot, away: this.away(s) })),
+        waiting: r.waiting.map(s => ({ pid: s.pid, name: s.name })),
+        order: r.order, game: G ? Engine.viewFor(G, at) : null,
+        left: G && G.phase !== 'over' && r.rules.turnTimer ? Math.max(0, r.rules.turnTimer * 1000 - (now - this.stamp)) : null,
+        emotes: this.emotes.filter(e => now - e.at < 4000).map(e => ({ i: e.i, pid: e.pid, n: e.n })),
+        ack: (this.seat(pid) || {}).aid || 0, error: this.errors[pid] || null, up: this.up,
+      };
+    }
+    seat(pid) { return this.r.seats.find(s => s.pid === pid) || this.r.waiting.find(s => s.pid === pid); }
+    away(s) { return !s.bot && s.pid !== 'host' && Date.now() - (this.seen.get(s.pid) || 0) > 14000; }
+    show() { this.onView(this.view('host')); }
+    changed() {
+      this.r.seq++;
+      this.awayKey = this.r.seats.map(s => +this.away(s)).join();
+      if (this.r.online) {
+        store.set('host.' + this.r.code, { at: Date.now(), r: this.r });
+        [...this.r.seats, ...this.r.waiting].forEach(s => { if (s.pub) this.sendTo(s); });
+      }
+      this.show();
+      this.errors = {};
+    }
+    async key(s) {
+      if (!this.keys.has(s.pid)) this.keys.set(s.pid, Net.pairKey(this.r.identity, s.pub));
+      return this.keys.get(s.pid);
+    }
+    async sendTo(s) {
+      if (!this.ch) return;
+      const view = this.view(s.pid);
+      try {
+        const box = Net.b64(await Net.seal(await this.key(s), view));
+        this.ch.send({ t: 'view', to: s.pid, hub: this.r.identity.pub, box });
+      } catch { this.keys.delete(s.pid); }
+    }
+    // ---- messages from guests ----
+    async hear(m) {
+      if (typeof m.pid !== 'string' || m.pid === 'host' || m.pid.length > 20) return;
+      const r = this.r;
+      let s = this.seat(m.pid);
+      if (m.t === 'hello') {
+        if (typeof m.pub !== 'string' || m.pub.length > 120) return;
+        if (r.banned && r.banned.includes(m.pid)) return this.ch.send({ t: 'gone', to: m.pid, why: 'The host removed you from this room.' });
+        if (s && s.pub !== m.pub) return;
+        const wasAway = !s || this.away(s);
+        this.seen.set(m.pid, Date.now());
+        if (!s) {
+          if (r.seats.length + r.waiting.length >= 20) return this.ch.send({ t: 'gone', to: m.pid, why: 'That room is full.' });
+          s = { pid: m.pid, name: this.freeName(cleanName(m.name)), pub: m.pub, wins: 0, aid: 0 };
+          const playing = r.game && r.game.phase !== 'over';
+          (playing || r.seats.length >= MAX_SEATS ? r.waiting : r.seats).push(s);
+        }
+        return wasAway ? this.changed() : this.sendTo(s);
+      }
+      if (!s) return;
+      if (m.t === 'hb') { const back = this.away(s); this.seen.set(m.pid, Date.now()); if (back) this.changed(); else if (m.seq !== r.seq) this.sendTo(s); return; }
+      if (m.t === 'do' && typeof m.box === 'string') {
+        let a;
+        try { a = await Net.open(await this.key(s), Net.unb64(m.box)); } catch { return; }
+        this.seen.set(m.pid, Date.now());
+        if (!(a.aid > (s.aid || 0))) return this.sendTo(s);
+        s.aid = a.aid;
+        this.handle(m.pid, a);
+      }
+    }
+    freeName(name) {
+      const used = new Set([...this.r.seats, ...this.r.waiting].map(s => s.name.toLowerCase()));
+      let out = name;
+      for (let i = 2; used.has(out.toLowerCase()); i++) out = name.slice(0, 12) + ' ' + i;
+      return out;
+    }
+    send(a) { this.handle('host', a); }
+    handle(pid, a) {
+      const r = this.r, G = r.game, live = G && G.phase !== 'over';
+      if (a.t === 'emote') {
+        if (EMOTES[a.n] === undefined) return;
+        this.emotes = this.emotes.filter(e => Date.now() - e.at < 4000 && e.pid !== pid);
+        this.emotes.push({ i: Net.rand(4), pid, n: a.n, at: Date.now() });
+        return this.changed();
+      }
+      if (a.t === 'leave') { this.remove(pid); return this.changed(); }
+      if (pid === 'host') {
+        if (a.t === 'rules' && !live) { r.rules = Engine.cleanRules(a.rules); return this.changed(); }
+        if (a.t === 'bot' && !live && r.seats.length < MAX_SEATS) {
+          const name = BOT_NAMES.find(n => !r.seats.some(s => s.name === n));
+          r.seats.push({ pid: 'bot' + Net.rand(4), name: this.freeName(name || 'Bot'), wins: 0, bot: true });
+          return this.changed();
+        }
+        if (a.t === 'kick' && a.pid !== 'host') {
+          const s = this.seat(a.pid);
+          if (s && !s.bot) { (r.banned = r.banned || []).push(a.pid); if (this.ch) this.ch.send({ t: 'gone', to: a.pid, why: 'The host removed you from this room.' }); }
+          this.remove(a.pid);
+          return this.changed();
+        }
+        if (a.t === 'start' && !live) return this.start();
+        if (a.t === 'lobby') { r.game = null; r.order = null; r.champ = null; r.seats.forEach(s => { s.wins = 0; }); this.tidy(); return this.changed(); }
+      }
+      if (!live) return;
+      const i = r.order.indexOf(pid);
+      if (i < 0) return;
+      const res = Engine.act(G, i, { ...a, forced: false });
+      if (res.error) this.errors[pid] = { i: Net.rand(4), text: res.error };
+      this.after();
+    }
+    remove(pid) {
+      const r = this.r, playing = r.game && r.game.phase !== 'over' && r.order.includes(pid);
+      r.waiting = r.waiting.filter(s => s.pid !== pid);
+      const s = r.seats.find(x => x.pid === pid);
+      if (!s) return;
+      if (playing) { s.bot = true; s.left = true; delete s.pub; } // a bot finishes their round
+      else r.seats = r.seats.filter(x => x.pid !== pid);
+    }
+    tidy() {
+      const r = this.r;
+      r.seats = r.seats.filter(s => !s.left);
+      while (r.waiting.length && r.seats.length < MAX_SEATS) r.seats.push(r.waiting.shift());
+    }
+    start() {
+      const r = this.r;
+      if (r.champ) { r.seats.forEach(s => { s.wins = 0; }); r.champ = null; }
+      this.tidy();
+      if (r.seats.length < 2) return this.changed();
+      r.order = r.seats.map(s => s.pid);
+      r.game = Engine.newGame(r.seats.map(s => ({ id: s.pid, name: s.name })), r.rules, Math.random, r.first++ % r.seats.length);
+      this.stamp = Date.now(); this.mark = null; this.plans = {};
+      this.changed();
+    }
+    after() {
+      const G = this.r.game, mark = G.turnNo + '/' + G.turn + '/' + G.phase + '/' + G.board.length + '/' + G.drawn;
+      if (mark !== this.mark) { this.mark = mark; this.stamp = Date.now(); this.plans.move = null; }
+      if (G.phase === 'over' && !this.r.scored) {
+        this.r.scored = true;
+        G.winners.forEach(i => { const s = this.r.seats.find(x => x.pid === this.r.order[i]); if (s) s.wins++; });
+        const best = Math.max(...this.r.seats.map(s => s.wins)), top = this.r.seats.filter(s => s.wins === best);
+        if (best >= this.r.rules.target && top.length === 1) this.r.champ = top[0].pid;
+      }
+      if (G.phase !== 'over') this.r.scored = false;
+      this.changed();
+    }
+    // ---- clock: bots, absent players, turn timer ----
+    tick() {
+      if (this.closed) return;
+      const now = Date.now(), r = this.r, G = r.game;
+      if (this.ch && now - this.lastBeat > 3000) { this.lastBeat = now; this.ch.send({ t: 'beat', seq: r.seq }); }
+      if (r.online && r.seats.map(s => +this.away(s)).join() !== this.awayKey) this.changed();
+      if (!G || G.phase === 'over') return;
+      if (this.mark === null || this.mark === undefined) { this.mark = ''; r.scored = false; }
+      const seatOf = i => r.seats.find(s => s.pid === r.order[i]) || { bot: true };
+      const auto = i => { const s = seatOf(i); return s.bot || this.away(s); };
+      const P = this.plans;
+
+      // Bots remember to call UH OH! most of the time, and catch people who forget.
+      G.players.forEach((p, i) => {
+        const k = 'v' + i;
+        if (!p.vuln) { P[k] = null; return; }
+        if (!P[k]) P[k] = { call: auto(i) && Math.random() < 0.8 ? now + 700 + Math.random() * 900 : 0, spot: now + 3500 + Math.random() * 5000, by: Math.floor(Math.random() * G.players.length), will: Math.random() < 0.6 };
+      });
+      for (let i = 0; i < G.players.length; i++) {
+        const plan = P['v' + i];
+        if (!plan || !G.players[i].vuln) continue;
+        if (plan.call && now > plan.call) { Engine.act(G, i, { t: 'uhoh' }); return this.after(); }
+        if (plan.will && now > plan.spot && plan.by !== i && seatOf(plan.by).bot) { plan.will = false; Engine.act(G, plan.by, { t: 'catch', target: i }); return this.after(); }
+      }
+
+      const i = G.turn;
+      if (auto(i)) {
+        if (!P.move) P.move = now + (G.multi !== null ? 700 : 1300) + Math.random() * 900;
+        if (now > P.move) {
+          P.move = null;
+          let a = Engine.botAction(G, i);
+          if (Engine.act(G, i, a).error) Engine.act(G, i, Engine.timeoutAction(G, i));
+          this.after();
+        }
+      } else if (r.rules.turnTimer && now - this.stamp > r.rules.turnTimer * 1000 + 600) {
+        Engine.act(G, i, Engine.timeoutAction(G, i));
+        this.stamp = now;
+        this.after();
+      }
+    }
+    async leave() {
+      this.closed = true; this.stop();
+      if (this.r.code) store.set('host.' + this.r.code, null);
+      if (this.ch) { const ch = this.ch; await ch.send({ t: 'gone', to: '*', why: 'The host closed the room.' }); setTimeout(() => ch.close(), 500); }
+    }
+  }
+
+  class Guest {
+    constructor({ name, code }, onView, onGone) {
+      Object.assign(this, { name: cleanName(name), code, onView, onGone, queue: [], aid: Date.now(), heard: 0, born: Date.now(), seq: 0 });
+    }
+    async open() {
+      const k = 'seat.' + this.code;
+      this.identity = store.get(k) || await Net.newIdentity();
+      store.set(k, this.identity);
+      this.ch = await Net.channel(this.code, 'c', m => this.hear(m), () => { this.hello(); this.status(); });
+      if (this.closed) return this.ch.close();
+      this.stop = ticker(() => this.tick(), 500);
+    }
+    hello() { if (this.ch) this.ch.send({ t: 'hello', pid: this.identity.pid, pub: this.identity.pub, name: this.name }); this.lastHello = Date.now(); }
+    status() { if (this.last) this.onView({ ...this.last, up: this.ch.up && Date.now() - this.heard < 11000 }); }
+    async hear(m) {
+      if (this.closed) return;
+      if (m.t === 'gone' && (m.to === '*' || m.to === this.identity.pid)) { this.shut(); return this.onGone(m.why); }
+      if (m.t === 'beat') { const was = Date.now() - this.heard > 11000; this.heard = Date.now(); if (m.seq > this.seq) this.hello(); if (was) this.status(); return; }
+      if (m.t !== 'view' || m.to !== this.identity.pid) return;
+      if (this.hub !== m.hub) { this.hub = m.hub; this.pair = Net.pairKey(this.identity, m.hub); }
+      let v;
+      try { v = await Net.open(await this.pair, Net.unb64(m.box)); } catch { return; }
+      this.heard = Date.now();
+      if (v.seq < this.seq) return;
+      this.seq = v.seq;
+      this.queue = this.queue.filter(q => q.a.aid > v.ack);
+      this.last = v;
+      this.status();
+    }
+    send(a) {
+      a = { ...a, aid: this.aid = Math.max(this.aid + 1, Date.now()) };
+      const q = { a, at: 0 };
+      this.queue.push(q);
+      this.post(q);
+    }
+    async post(q) {
+      q.at = Date.now();
+      if (!this.pair) return;
+      this.ch.send({ t: 'do', pid: this.identity.pid, box: Net.b64(await Net.seal(await this.pair, q.a)) });
+    }
+    tick() {
+      const now = Date.now();
+      if (!this.last) {
+        if (now - (this.lastHello || 0) > 2000) this.hello();
+        if (now - this.born > 15000) { this.shut(); this.onGone(this.ch.up ? 'No open room has that code. Check it with the host, who needs to have the game open.' : 'Could not reach the online service. Check your connection and try again.'); }
+        return;
+      }
+      this.queue.forEach(q => { if (now - q.at > 1500) this.post(q); });
+      if (now - (this.lastHb || 0) > 4000) { this.lastHb = now; this.ch.send({ t: 'hb', pid: this.identity.pid, seq: this.seq }); }
+      if (now - this.heard > 11000 && this.shown !== true) { this.shown = true; this.status(); }
+      if (now - this.heard < 11000) this.shown = false;
+    }
+    shut() { this.closed = true; if (this.stop) this.stop(); if (this.ch) setTimeout(() => this.ch.close(), 600); }
+    leave() { this.send({ t: 'leave' }); this.shut(); store.set('seat.' + this.code, null); }
+  }
+
+  // Is somebody already hosting this code? Used when a host's link is opened in a second tab.
+  async function hostAnswers(code) {
+    let heard = false;
+    const ch = await Net.channel(code, 'c', m => { if (m.t === 'beat') heard = true; });
+    for (let i = 0; i < 24 && !heard; i++) await new Promise(r => setTimeout(r, 250));
+    ch.close();
+    return heard;
+  }
+
+  return { Host, Guest, store, cleanName, EMOTES, MAX_SEATS, hostAnswers };
+})();
+
+// Drawing the cards: each is a hexagon that reads as a cube, 100 units from centre to corner.
+const Art = (() => {
+  const X = 86.6025;
+  const COLORS = {
+    H: ['#ff9a8c', '#e23a30', '#ff5a4e', '#4a0a06'], S: ['#a9b9ff', '#4361e0', '#6f8bff', '#0d1a57'],
+    C: ['#d0f07f', '#7fb01f', '#a9dc3f', '#24380a'], D: ['#ffde85', '#e39a08', '#ffc02e', '#4a2f00'],
+    W: ['#ffffff', '#c9d6d3', '#e8efec', '#0a2b2a'],
+  };
+  const NAMES = { H: 'hearts', S: 'spades', C: 'clubs', D: 'diamonds' };
+  const PIP = {
+    H: '<path d="M0 40C-62-4-42-44-19-41-6-39 0-28 0-22 0-28 6-39 19-41 42-44 62-4 0 40Z"/>',
+    D: '<path d="M0-46 35 0 0 46-35 0Z"/>',
+    S: '<path d="M0-46C9-24 43-9 43 14 43 33 18 37 7 23L15 45H-15L-7 23C-18 37-43 33-43 14-43-9-9-24 0-46Z"/>',
+    C: '<path d="M-7 12-15 45H15L7 12Z"/><circle cy="-22" r="20"/><circle cx="-21" cy="9" r="20"/><circle cx="21" cy="9" r="20"/>',
+  };
+  const TOP = `0,0 ${X},-50 0,-100 -${X},-50`, SIDE = `0,0 ${X},-50 ${X},50 0,100`, FACE = `0,0 0,100 -${X},50 -${X},-50`;
+  const HEX = `0,-100 ${X},-50 ${X},50 0,100 -${X},50 -${X},-50`;
+  const onSide = s => `<g transform="matrix(.866 -.5 0 1 0 0) translate(50 50)">${s}</g>`;
+  const onFace = s => `<g transform="matrix(.866 .5 0 1 -${X} -50) translate(50 50)">${s}</g>`;
+  const onTop = s => `<g transform="translate(0 -50) scale(1.05 .62)">${s}</g>`;
+  const text = (t, size, fill) => `<text text-anchor="middle" dominant-baseline="central" y="3" font-size="${size}" font-weight="900" fill="${fill}">${t}</text>`;
+  const pip = (s, k, fill, extra = '') => `<g transform="scale(${k})" fill="${fill}" ${extra}>${PIP[s]}</g>`;
+  const POWER = { J: '+1', K: '+2', Q: 'gift', A: 'again' };
+
+  function cube(c, { r = 0, suit = c.s, dim = false } = {}) {
+    const wild = c.v === 'W', col = COLORS[wild ? 'W' : c.s], ink = col[3], letter = 'JQKA'.includes(c.v);
+    const [top, side, face] = wild && suit ? [COLORS[suit][0], col[1], col[2]] : col;
+    let art;
+    if (wild) {
+      const four = `<g transform="translate(-23 -23)">${pip('H', .42, COLORS.H[2])}</g><g transform="translate(23 -23)">${pip('S', .42, COLORS.S[1])}</g><g transform="translate(-23 23)">${pip('C', .42, COLORS.C[1])}</g><g transform="translate(23 23)">${pip('D', .42, COLORS.D[1])}</g>`;
+      art = onTop(suit ? pip(suit, .95, COLORS[suit][3]) : text('?', 74, ink)) + onSide(four) + onFace(text('wild', 32, ink));
+    } else {
+      art = onTop(pip(c.s, .85, ink));
+      art += letter ? onFace(text(c.v, 78, '#fff')) + onSide(text(POWER[c.v], POWER[c.v].length > 2 ? 29 : 44, ink))
+        : onSide(text(c.v, c.v === '10' ? 64 : 80, '#fff')) + onFace(c.v === '0' ? '<path d="M-24-8H12M2-22 16-8 2 6M24 16H-12M-2 2-16 16-2 30" fill="none" stroke="' + ink + '" stroke-width="8"/>' : pip(c.s, .55, ink, 'opacity=".55"'));
+    }
+    return `<g transform="rotate(${r * 60})"><polygon points="${TOP}" fill="${top}"/><polygon points="${SIDE}" fill="${side}"/><polygon points="${FACE}" fill="${face}"/>${art}<polygon points="${HEX}" fill="${dim ? '#0d4f4c' : 'none'}" fill-opacity=".58" stroke="#062a29" stroke-width="3.5" stroke-linejoin="round"/></g>`;
+  }
+  const name = c => c.v === 'W' ? 'Wild' : ({ J: 'Jack', Q: 'Queen', K: 'King', A: 'Ace' }[c.v] || c.v) + ' of ' + NAMES[c.s];
+  const icon = (c, o) => `<svg viewBox="-94 -106 188 212" aria-hidden="true">${cube(c, o)}</svg>`;
+  const pipIcon = s => `<svg viewBox="-52 -52 104 104" aria-hidden="true">${pip(s, 1, COLORS[s][2])}</svg>`;
+  // lattice point to drawing units
+  const xy = p => [p[1] * X, -100 * p[0] - 50 * p[1]];
+  const scene = (list, box) => `<svg viewBox="${box}" aria-hidden="true">${list.map(([v, s, p, o]) => { const [x, y] = xy(p); return `<g transform="translate(${x} ${y})">${cube({ v, s }, o)}</g>`; }).join('')}</svg>`;
+  return { cube, icon, pipIcon, xy, scene, name, NAMES, HEX, COLORS };
+})();
+
+// Screens. `view` is whatever the room last told us; everything here is drawn from it.
+const App = (() => {
+  const root = document.getElementById('app'), over = document.getElementById('over');
+  const { Host, Guest, store, EMOTES } = Rooms;
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  let link = null, view = null, screen = '', pick = null, gifts = [], wild = null, modal = null, notice = '', lastLog = 0, lastErr = null, menu = false;
+  let cam = { x: 0, y: 0, k: .5, hand: false }, drawn = { key: '', n: 0 }, leftAt = 0;
+  let sound = store.get('sound') !== false;
+
+  const RULES = [
+    ['handSize', 'Starting cards', 'How many cards everyone is dealt.', v => v || 'Normal'],
+    ['target', 'Match length', 'Rounds you need to win the match.', v => v === 1 ? 'One round' : 'First to ' + v],
+    ['turnTimer', 'Turn timer', 'Run out of time and you draw.', v => v ? v + ' seconds' : 'Off'],
+    ['wilds', 'Wild cards', 'How many go in each deck.', v => v || 'None'],
+    ['uhohPenalty', 'Forgot UH OH!', 'Cards you draw if someone catches you.', v => 'Draw ' + v],
+    ['multiples', 'Multiples', 'Play several of the same number in one turn.'],
+    ['countering', 'Countering', 'Pass a Jack, Queen or King on with a matching one.'],
+    ['mustPlay', 'No holding back', 'If a card fits, you have to play. Wilds are your choice.'],
+    ['playDrawn', 'Play what you draw', 'If the card you draw fits, you may play it right away.'],
+    ['drawUntil', 'Keep digging', 'No match? Keep drawing until you get one.'],
+    ['combo', 'Combo strike', 'Cover two matching surfaces at once and the next player draws 1. Cover three and they draw 2.'],
+    ['zeroPass', 'Zero shuffle', 'Play a 0 and everyone passes their whole hand along.'],
+    ['sevenSwap', 'Seven swap', 'Play a 7 and swap hands with a player you choose.'],
+    ['doublePenalty', 'Double trouble', 'Jacks make you draw 2 and Kings make you draw 4.'],
+    ['noMercy', 'No mercy', 'Get hit by a Jack, Queen or King and you miss your turn too.'],
+    ['chaos', 'Chaos', 'Every eight turns something random happens to the table.'],
+    ['endless', 'Endless deck', 'When the draw pile runs out, shuffle in a fresh deck, up to twice.'],
+  ];
+  const presetOf = r => Object.keys(Engine.PRESETS).find(k => JSON.stringify(Engine.cleanRules(Engine.PRESETS[k])) === JSON.stringify(Engine.cleanRules(r)));
+
+  // ---- sound ----
+  let ac;
+  function beep(...notes) {
+    if (!sound) return;
+    try {
+      ac = ac || new AudioContext();
+      notes.forEach(([f, at, len = .12, type = 'triangle']) => {
+        const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+        o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.13, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+        o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+      });
+    } catch { /* no audio */ }
+  }
+  const SOUNDS = {
+    play: () => beep([240, 0, .09], [360, .04, .1]), draw: () => beep([200, 0, .08, 'sine']), uhoh: () => beep([520, 0, .16, 'square'], [390, .17, .25, 'square']),
+    penalty: () => beep([180, 0, .16, 'sawtooth'], [130, .13, .24, 'sawtooth']), combo: () => beep([440, 0], [560, .07], [700, .14]), turn: () => beep([620, 0, .1, 'sine'], [830, .1, .14, 'sine']),
+    over: () => beep([440, 0], [550, .12], [660, .24], [880, .36, .4]),
+  };
+
+  // ---- getting in and out ----
+  function enter(v) { view = v; draw(); }
+  function gone(why) { link = null; view = null; notice = why; location.hash = ''; modal = null; draw(); }
+  const myName = () => { const el = document.getElementById('name'); const n = el ? el.value : store.get('name'); store.set('name', (n || '').trim() || null); return n; };
+  function reset() { pick = null; gifts = []; wild = null; modal = null; notice = ''; lastLog = 0; drawn = { key: '', n: 0 }; cam.hand = false; menu = false; }
+  async function host(online, saved) {
+    const name = myName();
+    reset();
+    if (online && !(window.crypto && crypto.subtle)) { notice = 'This browser cannot make online rooms. Try an up to date Chrome, Edge, Firefox or Safari.'; return draw(); }
+    link = new Host({ name, online, saved }, enter);
+    if (online) { const c = link.r.code; try { sessionStorage.setItem('hexcube.hosting', c); } catch { /* fine */ } location.hash = c; }
+    else if (!saved) { link.r.seats.push(...['Biscuit', 'Turnip'].map((n, i) => ({ pid: 'bot' + i, name: n, wins: 0, bot: true }))); }
+    await link.open();
+  }
+  async function join(code) {
+    code = Net.cleanCode(code);
+    const name = myName();
+    if (code.length !== 6) { notice = 'Room codes have six letters and numbers.'; return draw(); }
+    reset();
+    screen = 'joining'; root.innerHTML = `<div class="home"><div class="words"><h2>Joining room ${esc(code)}</h2><p class="soft">Finding the host. This takes a few seconds.</p><button data-do="cancel">Cancel</button></div></div>`;
+    location.hash = code;
+    link = new Guest({ name, code }, enter, gone);
+    await link.open();
+  }
+  function leave() { if (link) link.leave(); try { sessionStorage.removeItem('hexcube.hosting'); } catch { /* fine */ } link = null; view = null; reset(); location.hash = ''; draw(); }
+
+  // ---- screens ----
+  function draw() {
+    if (!view) { if (!link) { screen = 'home'; drawHome(); } return drawOver(); }
+    if (view.game) { if (screen !== 'game') { screen = 'game'; gameShell(); } drawGame(); }
+    else { screen = 'lobby'; drawLobby(); }
+    drawOver();
+    const bad = view.online && !view.up;
+    document.getElementById('net').innerHTML = bad ? `<div class="net" role="status">${view.isHost ? 'Reconnecting to the online service…' : 'Lost touch with the host. The game carries on when they are back.'}</div>` : '';
+  }
+
+  const HERO = () => Art.scene([
+    ['5', 'S', [0, 0]], ['5', 'D', [-1, 1]], ['8', 'S', [1, 0]], ['K', 'S', [2, 0]], ['K', 'H', [2, -1]], ['3', 'H', [3, -1]], ['A', 'S', [3, 0]], ['A', 'C', [3, -1].map((n, i) => i ? -1 : 3)], ['2', 'D', [0, 1]],
+  ].filter((_, i) => i !== 7), '-215 -430 430 580');
+
+  function drawHome() {
+    const code = Net.cleanCode(location.hash.slice(1));
+    root.innerHTML = `<main class="home"><div class="words">
+      <div><h1>Hexcube</h1><p style="font-size:19px;margin-top:12px">Stack flat cards into 3D towers. First to empty their hand wins.</p></div>
+      ${notice ? `<p class="bad" role="alert">${esc(notice)}</p>` : ''}
+      <label>Your name<input id="name" type="text" maxlength="14" autocomplete="nickname" placeholder="Player" value="${esc(store.get('name') || '')}"></label>
+      ${code.length === 6 ? `<button class="go" data-do="joinlink">Join room ${esc(code)}</button>` : ''}
+      <button class="${code.length === 6 ? '' : 'go'}" data-do="create">Make a room for friends</button>
+      <form class="join" id="joinform"><input id="code" type="text" maxlength="8" placeholder="Room code" aria-label="Room code" autocomplete="off"><button>Join</button></form>
+      <div class="row"><button data-do="bots">Play against bots</button><button class="plain" data-do="help">How to play</button></div>
+    </div><div class="art">${HERO()}</div></main>`;
+  }
+
+  function drawLobby() {
+    const v = view, host = v.isHost, preset = presetOf(v.rules), focus = document.activeElement && document.activeElement.id, y = scrollY;
+    const people = v.seats.length;
+    root.innerHTML = `<main class="lobby"><header>
+        ${v.online ? `<div class="grow"><p class="soft">Room code</p><p class="code">${esc(v.code)}</p></div><button data-do="copy" id="copy">Copy invite link</button>` : '<h2 class="grow">Game against bots</h2>'}
+        <button class="plain" data-do="help" id="help">How to play</button><button class="plain" data-do="leave" id="leave">Leave</button></header>
+      <section><h2>Players</h2><ul class="seats">${v.seats.map((s, i) => `<li>${Art.icon({ s: 'HSCD'[i % 4], v: 'KQJA'[Math.floor(i / 4)] })}<b class="grow">${esc(s.name)}${s.pid === v.me ? ' (you)' : ''}</b><span class="soft">${s.pid === 'host' && v.online ? 'Host' : s.bot ? 'Bot' : s.away ? 'Away' : ''}</span>${host && s.pid !== 'host' ? `<button class="plain" data-kick="${esc(s.pid)}" aria-label="Remove ${esc(s.name)}">Remove</button>` : ''}</li>`).join('')}</ul>
+        ${host ? `<button data-do="bot" id="bot" ${people >= Rooms.MAX_SEATS ? 'disabled' : ''}>Add a bot</button>` : ''}
+        <p class="soft" style="margin-top:12px">${people > 5 ? 'Six or more players use two decks.' : 'Up to 10 can play. Six or more use two decks.'}</p></section>
+      <section><h2>House rules</h2><div class="presets" role="group" aria-label="Rule sets">${Object.keys(Engine.PRESETS).map(k => `<button data-preset="${k}" id="p${k}" aria-pressed="${k === preset}" ${host ? '' : 'disabled'}>${k}</button>`).join('')}</div>
+        <p class="soft">${{ Classic: 'The standard rules. Best for a first game.', Quick: 'Small hands and a 20 second clock.', Party: 'Hands move around and combos hurt.', Mayhem: 'Every silly rule at once.' }[preset] || 'Your own mix.'}</p>
+        <div class="rules">${RULES.map(([k, name, about, label]) => `<label class="rule"><b>${name}</b><small>${about}</small>${label
+          ? `<select id="r-${k}" data-rule="${k}" ${host ? '' : 'disabled'}>${Engine.LIMITS[k].map(o => `<option value="${o}" ${o === v.rules[k] ? 'selected' : ''}>${label(o)}</option>`).join('')}</select>`
+          : `<input id="r-${k}" type="checkbox" data-rule="${k}" ${v.rules[k] ? 'checked' : ''} ${host ? '' : 'disabled'}>`}</label>`).join('')}</div></section></main>
+      <div class="startbar">${host ? `<button class="go" data-do="start" id="start" ${people < 2 ? 'disabled' : ''}>Start game</button>${people < 2 ? '<span>Invite a friend or add a bot to start.</span>' : ''}` : '<b>Waiting for the host to start.</b>'}</div>`;
+    if (focus && document.getElementById(focus)) document.getElementById(focus).focus({ preventScroll: true });
+    scrollTo(0, y);
+  }
+
+  function gameShell() {
+    pick = null; gifts = []; wild = null; drawn = { key: '', n: 0 }; cam.hand = false; lastLog = 0;
+    scrollTo(0, 0);
+    root.innerHTML = `<main class="game"><div class="top"><div class="chips" id="chips"></div><div class="menu"><button data-do="talk">Say…</button><button data-do="help">Rules</button><button data-do="menu">Menu</button></div></div>
+      <div class="table" id="table"><svg id="svg" role="group" aria-label="The stack"><g class="cam" id="cam"><g id="cards"></g><g id="slots"></g></g></svg><div class="said" id="said" aria-live="polite"></div><div class="pile" id="pile"></div><div class="side" id="side"></div></div>
+      <div class="dock"><div class="ask" id="ask"></div><div class="hand" id="hand"></div></div></main>`;
+    const t = document.getElementById('table');
+    const pts = new Map();
+    let moved = 0;
+    t.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; });
+    t.addEventListener('pointermove', e => {
+      const a = pts.get(e.pointerId);
+      if (!a) return;
+      const dx = e.clientX - a[0], dy = e.clientY - a[1];
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved < 6) return;
+      const others = [...pts].filter(([id]) => id !== e.pointerId);
+      if (others.length) {
+        const [ox, oy] = others[0][1];
+        zoomAt(Math.hypot(e.clientX - ox, e.clientY - oy) / Math.max(20, Math.hypot(a[0] - ox, a[1] - oy)), (e.clientX + ox) / 2, (e.clientY + oy) / 2);
+      } else { cam.x += dx; cam.y += dy; }
+      cam.hand = true; pts.set(e.pointerId, [e.clientX, e.clientY]); applyCam(true);
+    });
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) t.addEventListener(n, e => { if (pts.delete(e.pointerId) && cam.hand) drawSide(); });
+    t.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); cam.hand = true; applyCam(true); drawSide(); }, { passive: false });
+    t.addEventListener('click', e => { const s = e.target.closest('.slot'); if (s && moved < 6) place(+s.dataset.i); });
+    t.addEventListener('keydown', e => { const s = e.target.closest('.slot'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); place(+s.dataset.i); } });
+  }
+  function zoomAt(f, cx, cy) {
+    const b = document.getElementById('table').getBoundingClientRect(), k = Math.min(1.4, Math.max(.08, cam.k * f)), x = cx - b.left, y = cy - b.top;
+    cam.x = x - (x - cam.x) * k / cam.k; cam.y = y - (y - cam.y) * k / cam.k; cam.k = k;
+  }
+  function applyCam(now) { const c = document.getElementById('cam'); if (!c) return; c.classList.toggle('now', !!now); c.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; }
+  function fit(points) {
+    const t = document.getElementById('table'), W = t.clientWidth, H = t.clientHeight, G = view.game;
+    const frame = ps => { const xs = ps.map(p => p[0]), ys = ps.map(p => p[1]); const x0 = Math.min(...xs) - 110, x1 = Math.max(...xs) + 110, y0 = Math.min(...ys) - 125, y1 = Math.max(...ys) + 125; return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(W / (x1 - x0), (H - 30) / (y1 - y0), .62) }; };
+    let f = frame(G.board.map(b => Art.xy(b.p)).concat(points));
+    if (f.k < .3) { const g = frame(G.board.slice(G.lockBase).map(b => Art.xy(b.p)).concat(points)); if (g.k > f.k) f = g; }
+    f.k = Math.max(f.k, .1);
+    cam.k = f.k; cam.x = W / 2 - f.x * f.k; cam.y = H / 2 + 12 - f.y * f.k;
+    applyCam(false);
+  }
+
+  const nameOf = i => { const G = view.game; return i === G.me ? 'You' : esc(G.players[i].name); };
+  function sentence(e) {
+    const you = view.game.me, me = e.p === you, N = e.p >= 0 ? nameOf(e.p) : '', v = (a, b) => me ? a : b, cards = n => n === 1 ? '1 card' : n + ' cards', them = e.q === you ? 'you' : e.q >= 0 ? nameOf(e.q) : '';
+    switch (e.k) {
+      case 'start': return `${N} ${v('go', 'goes')} first.`;
+      case 'play': return e.v === 'W' ? `${N} played a Wild and called ${Art.NAMES[e.suit]}.` : `${N} played the ${Art.name(e)}.`;
+      case 'draw': return `${N} drew ${cards(e.n)}.`;
+      case 'penalty': return `${N} had to draw ${cards(e.n)}.`;
+      case 'gifted': return `${e.from === you ? 'You' : nameOf(e.from)} gave ${me ? 'you' : N} ${cards(e.n)}.`;
+      case 'skipped': return `${N} ${v('miss', 'misses')} a turn.`;
+      case 'uhoh': return `${N} called UH OH!`;
+      case 'caught': return `${N} caught ${them} forgetting UH OH! ${e.q === you ? 'You draw' : 'They draw'} ${e.n}.`;
+      case 'combo': return `Combo! ${e.q === you ? 'You draw' : them + ' draws'} ${e.n}.`;
+      case 'swap': return `${N} swapped hands with ${them}.`;
+      case 'handsPass': return 'Everyone passed their hand along.';
+      case 'reshuffle': return 'A fresh deck was shuffled in.';
+      case 'restart': return 'The stack was stuck, so a new one was started.';
+      case 'chaos': return 'Chaos! ' + { flip: 'Turn order flipped.', draw: 'Everyone drew a card.', pass: 'Everyone passed on one random card.', mercy: `${N} had the most cards and lost one.` }[e.what];
+      case 'over': return 'The round is over.';
+    }
+    return '';
+  }
+
+  function moves() { return Engine.legalMoves({ ...view.game, deck: [] }, view.game.me); }
+
+  function drawGame() {
+    const G = view.game, me = G.players[G.me], mine = G.me >= 0 && G.turn === G.me && G.phase !== 'over', legal = mine ? moves() : [];
+    leftAt = view.left === null ? 0 : Date.now() + view.left;
+    if (!mine || G.phase !== 'gift') gifts = [];
+    if (pick !== null && !legal.some(m => m.card === pick)) { pick = null; wild = null; }
+    if (mine && G.drawn !== null && pick === null && legal.length) pick = G.drawn;
+
+    // players
+    const emote = p => view.emotes.find(e => e.pid === p);
+    const chips = document.getElementById('chips'), sc = chips.scrollLeft;
+    chips.classList.toggle('talk', view.emotes.length > 0 && chips.scrollWidth <= chips.clientWidth + 2);
+    chips.innerHTML = G.players.map((p, i) => { const s = view.seats.find(x => x.pid === view.order[i]) || {}, em = emote(view.order[i]);
+      return `<div class="chip ${i === G.turn && G.phase !== 'over' ? 'on' : ''} ${p.count === 1 ? 'one' : ''}"><b>${i === G.me ? 'You' : esc(p.name)}</b><span>${p.count === 1 ? 'UH OH! 1 card' : p.count + ' cards'}${s.away || s.left ? ', away' : ''}</span>${p.vuln && i !== G.me && G.me >= 0 ? `<button class="hot" data-catch="${i}">Catch!</button>` : ''}${em ? `<i class="bubble" style="font-style:normal">${EMOTES[em.n]}</i>` : ''}</div>`; }).join('');
+    chips.scrollLeft = sc;
+    const at = chips.children[G.turn];
+    if (at && (at.offsetLeft < chips.scrollLeft || at.offsetLeft + at.offsetWidth > chips.scrollLeft + chips.clientWidth)) chips.scrollLeft = at.offsetLeft - 20;
+
+    // stack: only add what is new, unless this is a different stack
+    const cards = document.getElementById('cards'), key = G.board[0].c.id + '/' + G.lockBase;
+    if (drawn.key !== key || drawn.n > G.board.length) {
+      const fresh = drawn.key.split('/')[0] === String(G.board[0].c.id) ? drawn.n : G.board.length;
+      cards.innerHTML = G.board.map((b, i) => cardOn(b, i < G.lockBase, i >= fresh)).join('');
+    } else cards.insertAdjacentHTML('beforeend', G.board.slice(drawn.n).map(b => cardOn(b, false, true)).join(''));
+    drawn = { key, n: G.board.length };
+
+    drawSlots(legal);
+    document.getElementById('said').innerHTML = G.log.slice(-4).map(e => `<p>${sentence(e)}</p>`).join('');
+    const news = G.log.filter(e => e.i > lastLog);
+    if (lastLog && news.length) {
+      const kinds = news.map(e => e.k === 'caught' || e.k === 'chaos' || e.k === 'skipped' ? 'penalty' : e.k);
+      const k = ['over', 'uhoh', 'penalty', 'combo', 'play', 'draw'].find(x => kinds.includes(x));
+      if (k) SOUNDS[k]();
+      if (mine && !legal.length === false && G.log.at(-1).p !== G.me) setTimeout(SOUNDS.turn, 260);
+    }
+    if (G.log.length) lastLog = G.log.at(-1).i;
+    document.getElementById('pile').textContent = G.deck + ' in the draw pile. Play goes ' + (G.dir > 0 ? 'left to right.' : 'right to left.');
+    drawSide(); drawHand(legal, mine); drawAsk(legal, mine, me);
+    if (view.error && view.error.i !== lastErr) { lastErr = view.error.i; toast(view.error.text); }
+  }
+  const cardOn = (b, dim, fresh) => { const [x, y] = Art.xy(b.p); return `<g transform="translate(${x} ${y})"><g class="${fresh ? 'drop' : ''}"><title>${Art.name(b.c)}</title>${Art.cube(b.c, { r: b.r, suit: b.suit, dim })}</g></g>`; };
+  let shown = [];
+  function drawSlots(legal) {
+    shown = pick === null || wild ? [] : legal.filter(m => m.card === pick);
+    const spots = shown.map(m => Art.xy(m.p));
+    let html = shown.map((m, i) => `<g class="slot" data-i="${i}" tabindex="0" role="button" aria-label="Place here, on ${m.on.map(g => ({ TOP: 'the top', SIDE: 'the side', FACE: 'the face' }[g.s]) + ' of the ' + Art.name(view.game.board[g.idx].c)).join(' and ')}" transform="translate(${spots[i]})"><polygon class="hex" points="${Art.HEX}"/><circle class="dot" r="13"/></g>`).join('');
+    if (wild) { const [x, y] = Art.xy(wild.m.p); html = `<g transform="translate(${x} ${y})">${Art.cube({ v: 'W', s: null }, { r: wild.r, suit: wild.suit })}</g>`; spots.push([x, y]); }
+    document.getElementById('slots').innerHTML = html;
+    if (!cam.hand) fit(spots);
+  }
+  function drawSide() { const el = document.getElementById('side'); if (el) el.innerHTML = cam.hand ? '<button data-do="centre">Fit to screen</button>' : ''; }
+  const order = c => (c.v === 'W' ? 900 : 'HSCD'.indexOf(c.s) * 100 + Engine.VALUES.indexOf(c.v));
+  function drawHand(legal, mine) {
+    const G = view.game, el = document.getElementById('hand'), sc = el.scrollLeft, had = document.activeElement && document.activeElement.dataset.card;
+    if (G.me < 0) { el.innerHTML = ''; return; }
+    const hand = [...G.players[G.me].hand].sort((a, b) => order(a) - order(b)), can = new Set(legal.map(m => m.card));
+    el.innerHTML = hand.map(c => { const on = G.phase === 'gift' && mine ? gifts.includes(c.id) : pick === c.id, ok = mine && (G.phase === 'gift' || can.has(c.id));
+      return `<button data-card="${c.id}" class="${ok ? '' : 'no'} ${on ? 'pick' : ''}" aria-pressed="${on}" aria-label="${Art.name(c)}${ok ? '' : ', does not fit'}">${Art.icon(c)}</button>`; }).join('');
+    el.classList.toggle('wait', !mine);
+    el.scrollLeft = sc;
+    if (had) { const b = el.querySelector(`[data-card="${had}"]`); if (b) b.focus({ preventScroll: true }); }
+  }
+  function drawAsk(legal, mine, me) {
+    const G = view.game, el = document.getElementById('ask');
+    let say = '', btn = '';
+    const who = G.players[G.turn];
+    if (G.phase === 'over') say = 'The round is over.';
+    else if (!me) say = 'You are watching. You will be dealt in next round.';
+    else if (!mine) say = `${esc(who.name)} is ${G.phase === 'gift' ? 'choosing a gift' : G.phase === 'swap' ? 'choosing a swap' : 'thinking'}.`;
+    else if (G.phase === 'gift') { say = `Choose ${G.gift.n === 1 ? 'a card' : G.gift.n + ' cards'} to give the next player.`; btn = `<button class="go" data-do="gift" ${gifts.length === G.gift.n ? '' : 'disabled'}>Give</button>`; }
+    else if (G.phase === 'swap') { say = 'Swap hands with:'; btn = G.players.map((p, i) => i === G.me ? '' : `<button class="go" data-swap="${i}">${esc(p.name)} (${p.count})</button>`).join(''); }
+    else if (G.pending) {
+      const n = G.pending.n * (G.pending.k === 'K' ? 2 : 1) * (G.rules.doublePenalty && G.pending.k !== 'Q' ? 2 : 1), L = { J: 'Jack', Q: 'Queen', K: 'King' }[G.pending.k];
+      say = `${esc(G.players[G.pending.from].name)} hit you with a ${L}! Pass it on with your own ${L}?`;
+      btn = `<button data-do="accept">Take ${G.pending.k === 'Q' ? G.pending.cards : n}</button>`;
+    } else if (G.multi !== null) { say = `Play another ${G.multi}?`; btn = '<button class="go" data-do="pass">End turn</button>'; }
+    else if (G.drawn !== null) { say = 'The card you drew fits. Play it?'; btn = '<button data-do="pass">Keep it</button>'; }
+    else {
+      const draw = Engine.mayDraw({ ...G, deck: [] }, G.me);
+      say = !legal.length ? 'Nothing fits this time.' : pick !== null ? 'Tap a glowing spot on the stack.' : 'Your turn. Pick a bright card.';
+      if (draw) btn = `<button class="${legal.length ? '' : 'go'}" data-do="draw">Draw a card</button>`;
+    }
+    const n = me ? me.hand.length : 0;
+    const call = me && !me.said && G.phase !== 'over' && (n === 1 || (n === 2 && mine)) ? '<button class="hot" data-do="uhoh">UH OH!</button>' : '';
+    el.innerHTML = `<p>${say}</p><span class="time" id="time"></span>${btn}${call}`;
+    clock();
+  }
+  function clock() { const t = document.getElementById('time'); if (t) t.textContent = leftAt ? Math.max(0, Math.ceil((leftAt - Date.now()) / 1000)) + 's' : ''; }
+  setInterval(clock, 250);
+
+  // ---- choices ----
+  function choose(id) {
+    const G = view.game;
+    if (G.turn !== G.me || G.phase === 'over') return;
+    if (G.phase === 'gift') { gifts = gifts.includes(id) ? gifts.filter(x => x !== id) : [...gifts, id].slice(-G.gift.n); return drawGame(); }
+    const legal = moves();
+    if (!legal.some(m => m.card === id)) return toast(why(id));
+    wild = null; pick = pick === id ? null : id;
+    drawGame();
+  }
+  function why(id) {
+    const G = view.game, c = G.players[G.me].hand.find(x => x.id === id);
+    if (G.phase !== 'play') return 'Not right now.';
+    if (G.pending) return 'Only a matching card can pass this on.';
+    if (c.v === 'W') return G.players[G.me].hand.length === 1 ? 'You cannot finish on a Wild. Draw a card instead.' : 'There is no open top for a Wild.';
+    if (G.multi !== null) return 'Only another ' + G.multi + ' can go now.';
+    return Engine.isLetter(c) ? `Needs open ${Art.NAMES[c.s]} on top, or an open ${c.v} on the left.` : `Needs open ${Art.NAMES[c.s]} on top, or an open ${c.v} on the right.`;
+  }
+  function place(i) {
+    const m = shown[i], c = m && view.game.players[view.game.me].hand.find(x => x.id === m.card);
+    if (!c) return;
+    if (c.v === 'W') {
+      const n = {};
+      view.game.players[view.game.me].hand.forEach(x => { if (x.s) n[x.s] = (n[x.s] || 0) + 1; });
+      wild = { m, r: m.dirs[0], suit: [...Engine.SUITS].sort((a, b) => (n[b] || 0) - (n[a] || 0))[0] };
+      drawSlots([]); return drawAskWild();
+    }
+    link.send({ t: 'play', card: m.card, p: m.p });
+    pick = null; if (view && view.game) { shown = []; document.getElementById('slots').innerHTML = ''; }
+  }
+  function drawAskWild() {
+    document.getElementById('ask').innerHTML = `<p>Call a suit</p><div class="suits">${Engine.SUITS.map(s => `<button data-suit="${s}" aria-pressed="${s === wild.suit}" aria-label="${Art.NAMES[s]}">${Art.pipIcon(s)}</button>`).join('')}</div>
+      <p>Point it</p><div class="dirs">${wild.m.dirs.map(r => `<button data-dir="${r}" aria-pressed="${r === wild.r}" aria-label="${['up', 'up right', 'down right', 'down', 'down left', 'up left'][r]}">${Art.icon({ v: 'W', s: null }, { r, suit: wild.suit })}</button>`).join('')}</div><button class="go" data-do="wild">Play it</button><button data-do="unwild">Back</button>`;
+    if (!cam.hand) fit([Art.xy(wild.m.p)]);
+  }
+  let toastTimer;
+  function toast(t) { const el = document.getElementById('toast'); el.innerHTML = `<div class="toast" role="status">${esc(t)}</div>`; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.innerHTML = ''; }, 2600); }
+
+  // ---- things on top ----
+  function drawOver() {
+    if (modal === 'help') return void (over.dataset.k !== 'help' && (over.dataset.k = 'help', over.innerHTML = help()));
+    if (modal === 'talk') { over.dataset.k = 'talk'; over.innerHTML = `<div class="veil" data-do="close"><div class="sheet" role="dialog" aria-label="Say something"><h2>Say something</h2><div class="row">${EMOTES.map((e, i) => `<button data-emote="${i}">${e}</button>`).join('')}</div></div></div>`; return; }
+    if (modal === 'menu') { over.dataset.k = 'menu'; over.innerHTML = `<div class="veil" data-do="close"><div class="sheet" role="dialog" aria-label="Menu"><h2>Menu</h2>${view && view.online ? `<p>Room code <b>${esc(view.code)}</b></p><button data-do="copy">Copy invite link</button>` : ''}<button data-do="sound">Sound is ${sound ? 'on' : 'off'}</button>${view && view.isHost ? '<button data-do="lobby">Stop and go back to the lobby</button>' : ''}<button data-do="leave">${view && view.isHost && view.online ? 'Close the room for everyone' : 'Leave the game'}</button><button class="go" data-do="close">Keep playing</button></div></div>`; return; }
+    const G = view && view.game;
+    if (G && G.phase === 'over') {
+      const w = G.winners.map(nameOf), champ = view.champ && view.seats.find(s => s.pid === view.champ), rows = [...view.seats].sort((a, b) => b.wins - a.wins), youWon = G.winners.includes(G.me);
+      const title = w.length > 1 ? w.join(' and ') + ' tie' : youWon ? 'You win!' : w[0] + ' wins!';
+      over.dataset.k = 'over';
+      over.innerHTML = `<div class="veil"><div class="sheet" role="dialog" aria-label="Round over"><h2 style="font-size:40px">${title}</h2><p>${G.reason === 'deck' ? 'The draw pile ran out, so the fewest cards wins.' : 'First to empty their hand.'}${view.rules.target > 1 ? (champ ? ` ${champ.pid === view.me ? 'You take' : esc(champ.name) + ' takes'} the match.` : ` First to ${view.rules.target} rounds takes the match.`) : ''}</p>
+        <ul class="score">${rows.map(s => { const i = view.order.indexOf(s.pid); return `<li><b>${esc(s.name)}</b><span class="soft">${i >= 0 ? G.players[i].count + ' left, ' : ''}${s.wins} ${s.wins === 1 ? 'win' : 'wins'}</span></li>`; }).join('')}</ul>
+        ${view.isHost ? `<div class="row"><button class="go" data-do="start">${champ && view.rules.target > 1 ? 'New match' : 'Next round'}</button><button data-do="lobby">Change the rules</button></div>` : '<p class="soft">Waiting for the host to deal again.</p><button data-do="leave">Leave</button>'}</div></div>`;
+      return;
+    }
+    over.dataset.k = ''; over.innerHTML = '';
+  }
+  function help() {
+    const demo = (a, b, p) => Art.scene([[...a, [0, 0]], [...b, p]], p[0] === 1 ? '-125 -215 250 330' : p[1] === 1 ? '-125 -130 330 300' : '-205 -130 330 300');
+    const power = (v, s, t) => `<div>${Art.icon({ v, s })}<p>${t}</p></div>`;
+    return `<div class="veil" data-do="close"><div class="sheet wide" role="dialog" aria-label="How to play"><div class="row"><h2 class="grow">How to play</h2><button class="go" data-do="close">Got it</button></div>
+      <p>Get rid of all your cards. On your turn, add one card to the stack. If nothing fits, draw one and your turn ends. Every card looks like a cube, and there are three ways to stack them:</p>
+      <div class="lesson"><div>${demo(['4', 'H'], ['9', 'H'], [1, 0])}<h3>Same suit goes on top</h3></div><div>${demo(['4', 'H'], ['4', 'S'], [-1, 1])}<h3>Same number goes on the right</h3></div><div>${demo(['K', 'H'], ['K', 'C'], [0, -1])}<h3>Same letter goes on the left</h3></div></div>
+      <p>If a card lands on two or three surfaces at once, all of them have to match. The game lights up every spot that works, so you can learn as you go.</p>
+      <h3>Special cards</h3><div class="powers">${power('J', 'S', 'The next player draws 1. They can pass it on with their own Jack, and it grows.')}${power('Q', 'H', 'Give the next player a card from your hand.')}${power('K', 'D', 'The next player draws 2. Kings can be passed on too.')}${power('A', 'C', 'Take another turn right away.')}${power('0', 'S', 'Blocks its own top for the next player. With three or more players, turn order reverses.')}${power('W', null, 'Goes on any open top. Call a suit and point the stack a new way. Everything under it is locked. You cannot finish on it.')}</div>
+      <h3>UH OH!</h3><p>Down to one card? Press UH OH! before your next turn. If someone presses Catch! first, you draw extra cards.</p>
+      <h3>Multiples</h3><p>If you match a number on the right side, you can keep adding more of that number in the same turn.</p>
+      <p class="soft">Hexcube is an unofficial fan-made game based on the rules of STACCS by STICCY. It is not made or endorsed by them.</p></div></div>`;
+  }
+
+  async function copy() {
+    const url = location.href.split('#')[0] + '#' + view.code;
+    try { await navigator.clipboard.writeText(url); toast('Invite link copied'); }
+    catch { modal = null; over.dataset.k = 'link'; over.innerHTML = `<div class="veil" data-do="close"><div class="sheet"><h2>Invite link</h2><input type="text" readonly aria-label="Invite link" value="${esc(url)}"><button class="go" data-do="close">Done</button></div></div>`; over.querySelector('input').select(); }
+  }
+
+  // ---- input ----
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button,[data-do]');
+    if (!b || b.disabled) return;
+    const d = b.dataset;
+    if (b.classList.contains('veil') && e.target !== b) return;
+    if (d.card) return choose(+d.card);
+    if (d.kick) return link.send({ t: 'kick', pid: d.kick });
+    if (d.preset) return link.send({ t: 'rules', rules: Engine.PRESETS[d.preset] });
+    if (d.catch) return link.send({ t: 'catch', target: +d.catch });
+    if (d.swap) return link.send({ t: 'swap', target: +d.swap });
+    if (d.emote) { link.send({ t: 'emote', n: +d.emote }); modal = null; return draw(); }
+    if (d.suit) { wild.suit = d.suit; drawSlots([]); return drawAskWild(); }
+    if (d.dir) { wild.r = +d.dir; drawSlots([]); return drawAskWild(); }
+    switch (d.do) {
+      case 'create': return host(true);
+      case 'bots': return host(false);
+      case 'joinlink': return join(location.hash.slice(1));
+      case 'cancel': return leave();
+      case 'leave': return leave();
+      case 'help': case 'talk': case 'menu': if (modal === null && !view) myName(); modal = d.do; return drawOver();
+      case 'close': modal = null; return drawOver();
+      case 'copy': return copy();
+      case 'sound': sound = !sound; store.set('sound', sound); return drawOver();
+      case 'bot': case 'start': return link.send({ t: d.do });
+      case 'lobby': modal = null; return link.send({ t: 'lobby' });
+      case 'draw': case 'pass': case 'accept': case 'uhoh': b.disabled = true; pick = null; return link.send({ t: d.do });
+      case 'gift': b.disabled = true; return link.send({ t: 'gift', cards: gifts });
+      case 'centre': cam.hand = false; return drawGame();
+      case 'unwild': wild = null; return drawGame();
+      case 'wild': { const w = wild; wild = null; pick = null; return link.send({ t: 'play', card: w.m.card, p: w.m.p, r: w.r, suit: w.suit }); }
+    }
+  });
+  document.addEventListener('change', e => {
+    const k = e.target.dataset && e.target.dataset.rule;
+    if (k && view) link.send({ t: 'rules', rules: { ...view.rules, [k]: e.target.type === 'checkbox' ? e.target.checked : +e.target.value } });
+  });
+  document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'joinform') join(document.getElementById('code').value); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { modal = null; if (wild) { wild = null; drawGame(); } drawOver(); } });
+  addEventListener('resize', () => { if (screen === 'game' && view && !cam.hand) { drawGame(); if (wild) drawAskWild(); } });
+  addEventListener('hashchange', () => { if (!link) draw(); });
+
+  // Coming back after a refresh: hosts get their room back, guests get their seat back.
+  (async () => {
+    const code = Net.cleanCode(location.hash.slice(1)), saved = code.length === 6 && store.get('host.' + code);
+    let mine = false;
+    try { mine = sessionStorage.getItem('hexcube.hosting') === code; } catch { /* fine */ }
+    if (saved && saved.r && Date.now() - saved.at < 864e5) {
+      if (!mine) {
+        root.innerHTML = '<div class="home"><div class="words"><h2>Opening your room</h2></div></div>';
+        if (await Rooms.hostAnswers(code)) return draw();
+      }
+      return host(true, saved.r);
+    }
+    if (code.length === 6 && store.get('seat.' + code) && store.get('name')) return join(code);
+    draw();
+  })();
+  return { get view() { return view; }, get link() { return link; } };
+})();
+
+</script>
+</body>
+</html>
