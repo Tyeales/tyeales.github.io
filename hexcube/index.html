@@ -1390,6 +1390,11 @@ const App = (() => {
     const spots = shown.map(m => Art.xy(m.p));
     let html = shown.map((m, i) => `<g class="slot" data-i="${i}" tabindex="0" role="button" aria-label="Place here, on ${m.on.map(g => ({ TOP: 'the top', SIDE: 'the side', FACE: 'the face' }[g.s]) + ' of the ' + Art.name(view.game.board[g.idx].c)).join(' and ')}" transform="translate(${spots[i]})"><polygon class="hex" points="${Art.HEX}"/><circle class="dot" r="13"/></g>`).join('');
     if (wild) { const [x, y] = Art.xy(wild.m.p); html = `<g transform="translate(${x} ${y})">${Art.cube({ v: 'W', s: null }, { r: wild.r, suit: wild.suit })}</g>`; spots.push([x, y]); }
+    const G = view.game, z = G.zeroBlock;
+    if (z && z.by !== G.turn && G.phase === 'play') html = z.idx.map(i => G.board[i]).filter(Boolean).map(b => {
+      const [x, y] = Art.xy(b.p);
+      return `<g transform="translate(${x} ${y}) rotate(${b.r * 60}) translate(0 -50)" pointer-events="none"><title>Blocked for this turn</title><circle r="37" fill="#fff6e3" stroke="#c4261d" stroke-width="12"/><path d="M-25-25 25 25" stroke="#c4261d" stroke-width="12"/></g>`;
+    }).join('') + html;
     document.getElementById('slots').innerHTML = html;
     if (!cam.hand) fit(spots);
   }
@@ -1422,7 +1427,7 @@ const App = (() => {
     else if (G.drawn !== null) { say = 'The card you drew fits. Play it?'; btn = '<button data-do="pass">Keep it</button>'; }
     else {
       const draw = Engine.mayDraw({ ...G, deck: [] }, G.me);
-      say = !legal.length ? (wildSuit() ? `The Wild locked the faded cards, and you have no ${wildSuit()} to put on it.` : 'Nothing fits this time.') : pick !== null ? 'Tap a glowing spot on the stack.' : 'Your turn. Pick a bright card.';
+      say = !legal.length ? (zeroStops() ? `${esc(G.players[G.zeroBlock.by].name)}'s 0 blocks its top for this turn only.` : wildSuit() ? `The Wild locked the faded cards, and you have no ${wildSuit()} to put on it.` : 'Nothing fits this time.') : pick !== null ? 'Tap a glowing spot on the stack.' : 'Your turn. Pick a bright card.';
       if (draw) btn = `<button class="${legal.length ? '' : 'go'}" data-do="draw">Draw a card</button>`;
     }
     const n = me ? me.hand.length : 0;
@@ -1445,10 +1450,17 @@ const App = (() => {
   }
   // Right after a Wild, it is the only card left to build on.
   const wildSuit = () => { const G = view.game, b = G.board.at(-1); return G.board.length - 1 === G.lockBase && Engine.isWild(b.c) ? Art.NAMES[b.suit] : ''; };
+  // A 0 played just before my turn blocks its top. True if that is what stops this card.
+  const zeroStops = id => {
+    const G = view.game;
+    if (!G.zeroBlock || G.zeroBlock.by === G.me || G.pending) return false;
+    return Engine.legalMoves({ ...G, deck: [], zeroBlock: null }, G.me).some(m => id === undefined || m.card === id);
+  };
   function why(id) {
     const G = view.game, c = G.players[G.me].hand.find(x => x.id === id);
     if (G.phase !== 'play') return 'Not right now.';
     if (G.pending) return 'Only a matching card can pass this on.';
+    if (zeroStops(id)) return 'The 0 blocks its top for this turn only. It opens again after your turn.';
     if (c.v === 'W') return G.players[G.me].hand.length === 1 ? 'You cannot finish on a Wild. Draw a card instead.' : 'There is no open top for a Wild.';
     if (G.multi !== null) return 'Only another ' + G.multi + ' can go now.';
     if (wildSuit()) return `The Wild locked all the faded cards. Only ${wildSuit()} fit, on top of the Wild.`;
