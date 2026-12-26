@@ -1422,7 +1422,7 @@ const App = (() => {
     else if (G.drawn !== null) { say = 'The card you drew fits. Play it?'; btn = '<button data-do="pass">Keep it</button>'; }
     else {
       const draw = Engine.mayDraw({ ...G, deck: [] }, G.me);
-      say = !legal.length ? 'Nothing fits this time.' : pick !== null ? 'Tap a glowing spot on the stack.' : 'Your turn. Pick a bright card.';
+      say = !legal.length ? (wildSuit() ? `The Wild locked the faded cards, and you have no ${wildSuit()} to put on it.` : 'Nothing fits this time.') : pick !== null ? 'Tap a glowing spot on the stack.' : 'Your turn. Pick a bright card.';
       if (draw) btn = `<button class="${legal.length ? '' : 'go'}" data-do="draw">Draw a card</button>`;
     }
     const n = me ? me.hand.length : 0;
@@ -1443,12 +1443,15 @@ const App = (() => {
     wild = null; pick = pick === id ? null : id;
     drawGame();
   }
+  // Right after a Wild, it is the only card left to build on.
+  const wildSuit = () => { const G = view.game, b = G.board.at(-1); return G.board.length - 1 === G.lockBase && Engine.isWild(b.c) ? Art.NAMES[b.suit] : ''; };
   function why(id) {
     const G = view.game, c = G.players[G.me].hand.find(x => x.id === id);
     if (G.phase !== 'play') return 'Not right now.';
     if (G.pending) return 'Only a matching card can pass this on.';
     if (c.v === 'W') return G.players[G.me].hand.length === 1 ? 'You cannot finish on a Wild. Draw a card instead.' : 'There is no open top for a Wild.';
     if (G.multi !== null) return 'Only another ' + G.multi + ' can go now.';
+    if (wildSuit()) return `The Wild locked all the faded cards. Only ${wildSuit()} fit, on top of the Wild.`;
     return Engine.isLetter(c) ? `Needs open ${Art.NAMES[c.s]} on top, or an open ${c.v} on the left.` : `Needs open ${Art.NAMES[c.s]} on top, or an open ${c.v} on the right.`;
   }
   function place(i) {
@@ -1495,7 +1498,7 @@ const App = (() => {
       <p>Get rid of all your cards. On your turn, add one card to the stack. If nothing fits, draw one and your turn ends. Every card looks like a cube, and there are three ways to stack them:</p>
       <div class="lesson"><div>${demo(['4', 'H'], ['9', 'H'], [1, 0])}<h3>Same suit goes on top</h3></div><div>${demo(['4', 'H'], ['4', 'S'], [-1, 1])}<h3>Same number goes on the right</h3></div><div>${demo(['K', 'H'], ['K', 'C'], [0, -1])}<h3>Same letter goes on the left</h3></div></div>
       <p>If a card lands on two or three surfaces at once, all of them have to match. The game lights up every spot that works, so you can learn as you go.</p>
-      <h3>Special cards</h3><div class="powers">${power('J', 'S', 'The next player draws 1. They can pass it on with their own Jack, and it grows.')}${power('Q', 'H', 'Give the next player a card from your hand.')}${power('K', 'D', 'The next player draws 2. Kings can be passed on too.')}${power('A', 'C', 'Take another turn right away.')}${power('0', 'S', 'Blocks its own top for the next player. With three or more players, turn order reverses.')}${power('W', null, 'Goes on any open top. Call a suit and point the stack a new way. Everything under it is locked. You cannot finish on it.')}</div>
+      <h3>Special cards</h3><div class="powers">${power('J', 'S', 'The next player draws 1. They can pass it on with their own Jack, and it grows.')}${power('Q', 'H', 'Give the next player a card from your hand.')}${power('K', 'D', 'The next player draws 2. Kings can be passed on too.')}${power('A', 'C', 'Take another turn right away.')}${power('0', 'S', 'Blocks its own top for the next player. With three or more players, turn order reverses.')}${power('W', null, 'Goes on any open top. Call a suit and point the stack a new way. Every card played before it fades and is locked. You cannot finish on it.')}</div>
       <h3>UH OH!</h3><p>Down to one card? Press UH OH! before your next turn. If someone presses Catch! first, you draw extra cards.</p>
       <h3>Multiples</h3><p>If you match a number on the right side, you can keep adding more of that number in the same turn.</p>
       <p class="soft">Hexcube is an unofficial fan-made game based on the rules of STACCS by STICCY. It is not made or endorsed by them.</p></div></div>`;
