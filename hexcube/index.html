@@ -865,7 +865,7 @@ const Rooms = (() => {
     }
     seat(pid) { return this.r.seats.find(s => s.pid === pid) || this.r.waiting.find(s => s.pid === pid); }
     away(s) { return !s.bot && s.pid !== 'host' && Date.now() - (this.seen.get(s.pid) || 0) > 14000; }
-    show() { this.onView(this.view('host')); }
+    show() { if (!this.closed) this.onView(this.view('host')); }
     changed() {
       this.r.seq++;
       this.awayKey = this.r.seats.map(s => +this.away(s)).join();
@@ -1047,12 +1047,12 @@ const Rooms = (() => {
       const k = 'seat.' + this.code;
       this.identity = store.get(k) || await Net.newIdentity();
       store.set(k, this.identity);
-      this.ch = await Net.channel(this.code, 'c', m => this.hear(m), () => { this.hello(); this.status(); });
+      this.ch = await Net.channel(this.code, 'c', m => this.hear(m), () => { if (!this.closed) { this.hello(); this.status(); } });
       if (this.closed) return this.ch.close();
       this.stop = ticker(() => this.tick(), 500);
     }
     hello() { if (this.ch) this.ch.send({ t: 'hello', pid: this.identity.pid, pub: this.identity.pub, name: this.name }); this.lastHello = Date.now(); }
-    status() { if (this.last) this.onView({ ...this.last, up: this.ch.up && Date.now() - this.heard < 11000 }); }
+    status() { if (this.last && !this.closed) this.onView({ ...this.last, up: this.ch.up && Date.now() - this.heard < 11000 }); }
     async hear(m) {
       if (this.closed) return;
       if (m.t === 'gone' && (m.to === '*' || m.to === this.identity.pid)) { this.shut(); return this.onGone(m.why); }
