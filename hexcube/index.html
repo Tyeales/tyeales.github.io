@@ -972,7 +972,8 @@ const Rooms = (() => {
     }
     start() {
       const r = this.r;
-      if (r.champ) { r.seats.forEach(s => { s.wins = 0; }); r.champ = null; }
+      if (r.champ && r.rules.target > 1) r.seats.forEach(s => { s.wins = 0; });
+      r.champ = null;
       this.tidy();
       if (r.seats.length < 2) return this.changed();
       r.order = r.seats.map(s => s.pid);
