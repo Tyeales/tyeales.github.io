@@ -239,9 +239,24 @@ const Engine = (() => {
     return map;
   }
 
-  // The surfaces a card centred on p would sit on. Overlapping half of a neighbouring surface
-  // only blocks that surface, as with real cubes, so it needs no match. Null if it cannot go there.
-  function touched(G, vis, p) {
+  // How far forward each cube stands: one step nearer than whatever it was stacked on.
+  // Cards locked by a Wild count as background.
+  function depths(G) {
+    const map = new Map(), out = [];
+    G.board.forEach((b, idx) => {
+      const n = new Map();
+      for (let i = 0; i < 6; i++) { const t = map.get(triKey(b.p, i)); if (t && t.idx >= G.lockBase) n.set(t.idx + t.s, [t.idx, (n.get(t.idx + t.s) || [0, 0])[1] + 1]); }
+      out[idx] = idx < G.lockBase ? -1 : 1 + Math.max(-1, ...[...n.values()].filter(x => x[1] === 2).map(x => out[x[0]]));
+      for (let i = 0; i < 6; i++) map.set(triKey(b.p, i), { idx, s: surfaceOf(b.r, i) });
+    });
+    return out;
+  }
+
+  // The surfaces a card centred on p would sit on. Overlapping half of a surface further back
+  // only blocks that surface, as with real cubes, so it needs no match. A spot is no good if it is
+  // already filled, or if a cube standing in front of it is in the way. Null if it cannot go there.
+  function touched(G, vis, p, depth) {
+    if (G.board.some(b => b.p[0] === p[0] && b.p[1] === p[1])) return null;
     const groups = new Map();
     for (let i = 0; i < 6; i++) {
       const t = vis.get(triKey(p, i));
@@ -252,18 +267,20 @@ const Engine = (() => {
       groups.set(k, g);
     }
     const out = [...groups.values()].filter(g => g.n === 2);
-    return out.length && out.every(g => g.idx >= G.lockBase) ? out : null;
+    if (!out.length || out.some(g => g.idx < G.lockBase)) return null;
+    const mine = 1 + Math.max(...out.map(g => depth[g.idx]));
+    return [...groups.values()].every(g => depth[g.idx] < mine) ? out : null;
   }
 
   function spots(G, vis) {
-    const seen = new Map();
+    const seen = new Map(), depth = depths(G);
     for (let idx = G.lockBase; idx < G.board.length; idx++) {
       const b = G.board[idx];
       for (const s of ['TOP', 'SIDE', 'FACE']) {
         const p = add(b.p, DIRS[mod6(b.r + SURFACE[s])]);
         const k = p.join();
         if (seen.has(k)) continue;
-        const on = touched(G, vis, p);
+        const on = touched(G, vis, p, depth);
         seen.set(k, on && { p, on });
       }
     }
@@ -288,7 +305,7 @@ const Engine = (() => {
     for (let r = 0; r < 6; r++) {
       if (r === G.orient) continue;
       const next = add(p, DIRS[r]), seen = new Set();
-      let clear = true;
+      let clear = !G.board.some(b => b.p[0] === next[0] && b.p[1] === next[1]);
       for (let i = 0; i < 6; i++) {
         const k = triKey(next, i), t = vis.get(k);
         if (!t || own.has(k)) continue;
