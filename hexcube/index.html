@@ -382,11 +382,23 @@ const Engine = (() => {
     unstick(G, pi, rnd);
   }
 
+  // Could any card in the deck go on this spot? Its surfaces must ask for things one card can have.
+  function fillable(G, on) {
+    const need = { TOP: new Set(), SIDE: new Set(), FACE: new Set() };
+    for (const g of on) {
+      const b = G.board[g.idx];
+      if (g.s === 'SIDE' && !isNumber(b.c)) return false;
+      if (g.s === 'FACE' && !isLetter(b.c)) return false;
+      need[g.s].add(g.s === 'TOP' ? b.suit : b.c.v);
+    }
+    return need.TOP.size < 2 && need.SIDE.size + need.FACE.size < 2;
+  }
+  const stuck = G => !spots(G, visibility(G.board)).some(s => fillable(G, s.on));
+
   // If no card at all could be placed anywhere, lay a fresh starting card.
   function unstick(G, pi, rnd) {
     if (G.pending || G.phase !== 'play') return;
-    const vis = visibility(G.board);
-    if (spots(G, vis).length) return;
+    if (!stuck(G)) return;
     placeStarter(G, rnd);
     say(G, 'restart', {});
   }
@@ -621,7 +633,10 @@ const Engine = (() => {
     for (const m of moves) { const s = score(m); if (s > top) { top = s; best = m; } }
     const a = { t: 'play', card: best.card, p: best.p };
     if (best.dirs) {
-      a.r = best.dirs[Math.floor(rnd() * best.dirs.length)];
+      const used = new Set(G.board.map(b => b.p.join()));
+      const roomy = best.dirs.filter(r => !used.has(add(add(best.p, DIRS[r]), DIRS[r]).join()));
+      const from = roomy.length ? roomy : best.dirs;
+      a.r = from[Math.floor(rnd() * from.length)];
       a.suit = SUITS.slice().sort((x, y) => (count[y] || 0) - (count[x] || 0))[0];
     }
     return a;
@@ -646,7 +661,7 @@ const Engine = (() => {
 
   return {
     SUITS, VALUES, DIRS, SURFACE, DEFAULT_RULES, LIMITS, PRESETS, mod6, add, cleanRules, isLetter, isWild, isNumber,
-    newGame, act: actWithOptions, legalMoves, mayDraw, botAction, timeoutAction, viewFor, visibility, spots, touched, wildDirs, surfaceOf,
+    newGame, act: actWithOptions, legalMoves, mayDraw, botAction, timeoutAction, viewFor, visibility, spots, touched, wildDirs, surfaceOf, stuck,
   };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
